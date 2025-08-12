@@ -1,0 +1,60 @@
+<html>
+  <head>
+    <link rel="stylesheet" href="sidebar.css">
+  </head>
+  <body>
+    <div id="sections">
+      <div class="section-frame" data-section-id="section-1">
+        <button class="remove-section-btn" title="このセクションを削除">×</button>
+        <div class="option-frame">
+          <div style="display: flex; gap: 4px; align-items: center;">
+            <button
+              class="replace-toggle-btn"
+              title="置換機能の表示/非表示"
+              data-role="replaceToggleBtn"
+            >⮟</button>
+            <input
+              type="text"
+              placeholder="input text"
+              class="ms-input"
+              data-role="query"
+            />
+            <button class="ms-btn" data-role="searchDown">↓</button>
+            <button class="ms-btn" data-role="searchUp">↑</button>
+            <button class="ms-btn" title="範囲検索" data-role="rangeBtn">&#9776;</button>
+          </div>
+          <div class="replace-box" style="display:none; flex:1 1 0; align-items:center; gap:4px; margin: 8px 0; padding-left: calc(1em + 4px);" data-role="replaceBox">
+            <input type="text" placeholder="replace text" class="ms-input" data-role="replaceText" />
+            <button title="現在の単語を置換" class="ms-btn" data-role="replaceOne">
+              <img alt="ReplaceOne" data-role="replaceOneImg" />
+            </button>
+            <button title="すべて置換" class="ms-btn" data-role="replaceAll">
+              <img alt="ReplaceAll" data-role="replaceAllImg" />
+            </button>
+            <span style="display:inline-block; width:2em; min-width:2em;"></span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <label style="margin:0; font-size: 1em; line-height: 2em; height: 2em; display: flex; align-items: center;">color:</label>
+            <input type="color" value="#ffff00" class="color-input" data-role="highlightColor" />
+            <button class="ms-btn" data-role="caseBtn">Aa</button>
+            <button class="ms-btn" data-role="wordBtn">[ab]</button>
+            <button class="ms-btn" data-role="regexBtn">.*</button>
+          </div>
+        </div>
+        <div class="result-frame">
+          <div class="result-header" style="cursor:pointer;user-select:none;" data-role="resultHeader">
+            <span data-role="resultStatus">0件/0件</span>
+            <span data-role="focusLine"></span>
+            <span data-role="toggleIcon" style="float:right;">▼</span>
+          </div>
+          <div class="result-list" style="display:block;" data-role="resultList"></div>
+        </div>
+      </div>
+      <!-- セクション追加ボタンをセクションの下・右上に配置 -->
+      <div class="add-section-btn-wrapper">
+        <button class="add-section-btn" title="セクションを追加">＋</button>
+      </div>
+    </div>
+    <script src="sidebar.js"></script>
+  </body>
+</html>

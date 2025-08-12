@@ -1,0 +1,192 @@
+/* --- MagicSearch サイドバー全体の枠 --- */
+.section-frame {
+  border: 1px solid var(--vscode-editorWidget-border, #c8c8c8);
+  border-radius: 8px;
+  margin: 10px 0;
+  padding: 10px;
+  background: var(--vscode-editorWidget-background, #f3f3f3);
+  position: relative;
+}
+
+/* --- オプションエリア（検索ボックスやボタン） --- */
+.option-frame {
+  border: 1px solid var(--vscode-input-border, #c8c8c8);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 10px;
+  background: var(--vscode-input-background, #f3f3f3);
+}
+
+/* --- ボタン共通 --- */
+.ms-btn {
+  height: 2em;
+  min-width: 2em;
+  padding: 0;
+  border: none;
+  background: #fff;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1/1;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
+}
+.ms-btn img {
+  height: 100%;
+  width: auto;
+  pointer-events: none;
+}
+.ms-btn:active {
+  background: #f0f0f0;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08) inset;
+  transform: translateY(1px) scale(0.97);
+}
+
+/* --- 置換トグルボタンのみ個別 --- */
+.replace-toggle-btn {
+  height: 2em;
+  width: 1em;
+  padding: 0;
+  border: none;
+  background: #fff;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1/1;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
+}
+.replace-toggle-btn:active {
+  background: #f0f0f0;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08) inset;
+  transform: translateY(1px) scale(0.97);
+}
+
+/* --- テキストボックス --- */
+.ms-input {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2em;
+}
+
+/* --- カラー入力 --- */
+.color-input {
+  height: 2em;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+/* --- 検索結果エリア --- */
+.result-frame {
+  border: 1px solid var(--vscode-sideBarSectionHeader-border, #e7e7e7);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--vscode-sideBar-background, #f8f8f8);
+}
+
+/* --- 検索結果リスト --- */
+.result-list {
+  margin-top: 8px;
+}
+
+/* --- 検索結果1件ごとの表示 --- */
+.result-item {
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+/* --- アクティブな検索結果 --- */
+.result-item.active {
+  background: var(--vscode-list-activeSelectionBackground, #007acc22);
+  font-weight: bold;
+}
+
+/* --- 検索結果ホバー時 --- */
+.result-item:hover {
+  background: var(--vscode-list-hoverBackground, #e0e0e0);
+}
+
+/* --- 検索結果ヘッダー --- */
+#resultHeader {
+  color: var(--vscode-sideBarSectionHeader-foreground, #333);
+}
+
+/* --- 丸いカラーサンプル --- */
+.round-color {
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  padding: 0;
+  border: none;
+  background: none;
+  overflow: hidden;
+}
+
+/* --- セクション削除ボタン --- */
+.remove-section-btn {
+  position: absolute;
+  top: -0.8em;
+  right: -0.8em;
+  width: 1.6em;
+  height: 1.6em;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  color: #888;
+  font-size: 1.2em;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
+  z-index: 10;
+}
+.remove-section-btn:active {
+  background: #f0f0f0;
+  color: #c00;
+  transform: translateY(1px) scale(0.97);
+}
+
+/* --- セクション追加ボタン --- */
+.add-section-btn-wrapper {
+  position: relative;
+  height: 2.5em;
+}
+
+.add-section-btn {
+  position: absolute;
+  top: 0.5em;
+  right: 0.5em;
+  width: 2em;
+  height: 2em;
+  border-radius: 4px;
+  background: var(--vscode-button-background, #007acc);
+  border: 1.5px solid var(--vscode-button-border, #4444);
+  font-size: 1.2em;
+  color: var(--vscode-button-foreground, #fff);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.add-section-btn:active {
+  background: var(--vscode-button-hoverBackground, #005a9e);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08) inset;
+  transform: translateY(1px) scale(0.97);
+}
+
+/* --- WebView全体のスクロールバー領域を常に確保 --- */
+html{
+  min-width: 340px;
+  min-height: 300px;
+  box-sizing: border-box;
+  /* 常に縦スクロールバーのスペースを確保（Windows/macOS両対応） */
+  overflow-y: scroll;
+}

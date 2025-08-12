@@ -1,0 +1,403 @@
+// VSCode APIを取得
+const vscode = acquireVsCodeApi();
+
+// セクションごとの状態管理
+const sectionStates = new Map();
+
+// セクションID生成用
+let sectionIdSeq = 1;
+
+// セクションIDを取得
+function getSectionIdFromElem(elem) {
+  const section = elem.closest('.section-frame');
+  return section ? section.dataset.sectionId : null;
+}
+
+// セクションの状態を取得（なければ初期化）
+function getSectionState(sectionId) {
+  if (!sectionStates.has(sectionId)) {
+    sectionStates.set(sectionId, {
+      options: { case: false, word: false, regex: false },
+      matches: [],
+      currentIndex: 0,
+      lines: [],
+      resultOpen: true,
+      rangeMode: false,
+      rangeStart: null,
+      rangeEnd: null,
+      color: '#ffff00'
+    });
+  }
+  return sectionStates.get(sectionId);
+}
+
+// 検索オプションボタンのON/OFF切り替え
+function toggleOption(opt, btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  const state = getSectionState(sectionId);
+  state.options[opt] = !state.options[opt];
+  btn.style.background = state.options[opt]
+    ? 'var(--vscode-button-background, #007acc22)'
+    : '';
+  btn.style.color = state.options[opt]
+    ? 'var(--vscode-button-foreground, #fff)'
+    : '';
+}
+
+// 範囲検索モードのON/OFF
+function toggleRangeMode(btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  const state = getSectionState(sectionId);
+  state.rangeMode = !state.rangeMode;
+  btn.style.background = state.rangeMode ? 'var(--vscode-button-background, #007acc22)' : '';
+  btn.style.color = state.rangeMode ? 'var(--vscode-button-foreground, #fff)' : '';
+  if (state.rangeMode) {
+    vscode.postMessage({ command: 'getSelectionRange', sectionId });
+  } else {
+    state.rangeStart = null;
+    state.rangeEnd = null;
+  }
+}
+
+// 検索実行
+function search(direction, btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  console.log(`[sidebar.js] search called. sectionId="${sectionId}", direction="${direction}"`);
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const state = getSectionState(sectionId);
+  const text = section.querySelector('[data-role="query"]').value;
+  const color = section.querySelector('[data-role="highlightColor"]').value;
+  vscode.postMessage({
+    command: 'search',
+    sectionId,
+    text,
+    direction,
+    color,
+    caseSensitive: state.options.case,
+    word: state.options.word,
+    regex: state.options.regex,
+    rangeMode: state.rangeMode,
+    rangeStart: state.rangeStart,
+    rangeEnd: state.rangeEnd
+  });
+}
+
+// エディタから範囲情報や検索結果を受け取る
+window.addEventListener('message', event => {
+  const msg = event.data;
+  if (!msg.sectionId) return;
+  const state = getSectionState(msg.sectionId);
+  if (msg.command === 'setSelectionRange') {
+    state.rangeStart = msg.rangeStart;
+    state.rangeEnd = msg.rangeEnd;
+  }
+  if (msg.command === 'showResults') {
+    state.matches = msg.matches;
+    state.currentIndex = msg.currentIndex;
+    state.lines = msg.lines;
+    updateResultView(msg.sectionId);
+  }
+});
+
+// 検索結果欄の開閉
+//document.addEventListener('DOMContentLoaded', () => {
+//  document.querySelectorAll('[data-role="resultHeader"]').forEach(header => {
+//    header.onclick = () => toggleResultList(header);
+//  });
+//});
+
+function toggleResultList(header) {
+  const sectionId = getSectionIdFromElem(header);
+  const state = getSectionState(sectionId);
+  state.resultOpen = !state.resultOpen;
+  updateResultView(sectionId);
+}
+
+// 検索結果リスト・件数表示の更新
+function updateResultView(sectionId) {
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const state = getSectionState(sectionId);
+  const statusElem = section.querySelector('[data-role="resultStatus"]');
+  const focusLineElem = section.querySelector('[data-role="focusLine"]');
+  const toggleIconElem = section.querySelector('[data-role="toggleIcon"]');
+  const resultList = section.querySelector('[data-role="resultList"]');
+  const matches = state.matches;
+  const currentIndex = state.currentIndex;
+  const lines = state.lines;
+  const resultOpen = state.resultOpen;
+
+  const status = (matches.length === 0)
+    ? '0件/0件'
+    : `${currentIndex + 1}件目/${matches.length}件`;
+  statusElem.textContent = status;
+
+  const focusLine = (matches.length === 0)
+    ? ''
+    : `<span>${lines[matches[currentIndex].line]}</span>
+       <span style="float:right; color:#888; font-size:0.9em;">${matches[currentIndex].line + 1}行目</span>`;
+  focusLineElem.innerHTML = resultOpen ? '' : focusLine;
+
+  toggleIconElem.textContent = resultOpen ? '▼' : '▲';
+
+  if (resultOpen) {
+    resultList.style.display = 'block';
+    resultList.innerHTML = '';
+    matches.forEach((m, i) => {
+      const div = document.createElement('div');
+      div.className = 'result-item' + (i === currentIndex ? ' active' : '');
+      div.innerHTML = `
+        <span>${lines[m.line]}</span>
+        <span style="float:right; color:#888; font-size:0.9em;">${m.line + 1}行目</span>
+      `;
+      div.onclick = () => jumpTo(i, sectionId);
+      resultList.appendChild(div);
+    });
+  } else {
+    resultList.style.display = 'none';
+    resultList.innerHTML = '';
+  }
+}
+
+// 検索結果クリック時のジャンプ
+function jumpTo(idx, sectionId) {
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const color = section.querySelector('[data-role="highlightColor"]').value;
+  vscode.postMessage({
+    command: 'jumpTo',
+    sectionId,
+    index: idx,
+    color
+  });
+}
+
+// ハイライト色変更時の再描画
+function onHighlightColorChange(input) {
+  const sectionId = getSectionIdFromElem(input);
+  search(undefined, input);
+}
+
+// 置換UIの表示/非表示切り替え
+function toggleReplaceBox(btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const box = section.querySelector('[data-role="replaceBox"]');
+  if (box.style.display === 'none') {
+    box.style.display = 'flex';
+    btn.textContent = '⮝';
+  } else {
+    box.style.display = 'none';
+    btn.textContent = '⮟';
+  }
+}
+
+// 1件だけ置換
+function replaceOne(btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const replaceText = section.querySelector('[data-role="replaceText"]').value;
+  vscode.postMessage({
+    command: 'replaceOne',
+    sectionId,
+    replaceText
+  });
+}
+
+// 全件置換
+function replaceAll(btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const replaceText = section.querySelector('[data-role="replaceText"]').value;
+  vscode.postMessage({
+    command: 'replaceAll',
+    sectionId,
+    replaceText
+  });
+}
+
+// Enterキーで検索実行
+function onQueryKeyDown(event, input) {
+  if (event.key === 'Enter') {
+    if (event.shiftKey) {
+      search('up', input);
+    } else {
+      search('down', input);
+    }
+  }
+}
+
+// 色指定の変換
+function toColorInputValue(vscodeColor, fallback = '#ffff00') {
+  // rgba(255, 255, 0, 0.5) → #ffff00
+  if (!vscodeColor) return fallback;
+  vscodeColor = vscodeColor.trim();
+  if (vscodeColor.startsWith('rgba')) {
+    const m = vscodeColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m) {
+      const r = (+m[1]).toString(16).padStart(2, '0');
+      const g = (+m[2]).toString(16).padStart(2, '0');
+      const b = (+m[3]).toString(16).padStart(2, '0');
+      return `#${r}${g}${b}`;
+    }
+  }
+  // #RRGGBBAA → #RRGGBB
+  if (/^#[0-9a-fA-F]{8}$/.test(vscodeColor)) {
+    return vscodeColor.slice(0, 7);
+  }
+  // #RRGGBB
+  if (/^#[0-9a-fA-F]{6}$/.test(vscodeColor)) {
+    return vscodeColor;
+  }
+  // その他はフォールバック
+  return fallback;
+}
+
+// セクション追加
+function addSection() {
+  const sections = document.getElementById('sections');
+  const firstSection = sections.querySelector('.section-frame');
+  const clone = firstSection.cloneNode(true);
+  sectionIdSeq += 1;
+  const newId = `section-${sectionIdSeq}`;
+  clone.dataset.sectionId = newId;
+
+  // VSCodeのCtrl+Fハイライト色を取得し、input[type="color"]用に変換
+  let rawColor = getComputedStyle(document.documentElement)
+    .getPropertyValue('--vscode-editor-findMatchHighlightBackground');
+  let defaultColor = toColorInputValue(rawColor);
+
+  clone.querySelectorAll('input').forEach(input => {
+    if (input.type === 'text') input.value = '';
+    if (input.type === 'color') input.value = defaultColor;
+  });
+  clone.querySelectorAll('[data-role="resultList"]').forEach(list => list.innerHTML = '');
+  clone.querySelectorAll('[data-role="resultStatus"]').forEach(span => span.textContent = '0件/0件');
+  clone.querySelectorAll('[data-role="focusLine"]').forEach(span => span.textContent = '');
+  const replaceBox = clone.querySelector('[data-role="replaceBox"]');
+  if (replaceBox) replaceBox.style.display = 'none';
+
+  bindSectionEvents(clone);
+
+  const addBtnWrapper = sections.querySelector('.add-section-btn-wrapper');
+  sections.insertBefore(clone, addBtnWrapper);
+}
+
+// セクション削除
+function removeSection(btn) {
+  const section = btn.closest('.section-frame');
+  const sections = document.getElementById('sections');
+  const sectionId = section.dataset.sectionId;
+
+  // .section-frameの数が1つだけなら削除不可
+  if (sections.querySelectorAll('.section-frame').length <= 1) {
+    return;
+  }
+
+  // 1. VSCodeエディタ上のハイライトを解除
+  vscode.postMessage({
+    command: 'clearHighlight',
+    sectionId
+  });
+
+  // 2. 状態を削除
+  sectionStates.delete(sectionId);
+
+  // 3. DOMから削除
+  section.remove();
+}
+
+// イベントバインド
+function bindSectionEvents(section) {
+  section.querySelectorAll('[data-role="query"]').forEach(input => {
+    input.onkeydown = function(e) {
+      onQueryKeyDown(e, this);
+    };
+  });
+  section.querySelectorAll('[data-role="searchDown"]').forEach(btn => {
+    btn.onclick = function() {
+      search('down', this);
+    };
+  });
+  section.querySelectorAll('[data-role="searchUp"]').forEach(btn => {
+    btn.onclick = function() {
+      search('up', this);
+    };
+  });
+  section.querySelectorAll('[data-role="caseBtn"]').forEach(btn => {
+    btn.onclick = function() {
+      toggleOption('case', this);
+    };
+  });
+  section.querySelectorAll('[data-role="wordBtn"]').forEach(btn => {
+    btn.onclick = function() {
+      toggleOption('word', this);
+    };
+  });
+  section.querySelectorAll('[data-role="regexBtn"]').forEach(btn => {
+    btn.onclick = function() {
+      toggleOption('regex', this);
+    };
+  });
+  section.querySelectorAll('[data-role="rangeBtn"]').forEach(btn => {
+    btn.onclick = function() {
+      toggleRangeMode(this);
+    };
+  });
+  section.querySelectorAll('[data-role="replaceToggleBtn"]').forEach(btn => {
+    btn.onclick = function() {
+      toggleReplaceBox(this);
+    };
+  });
+  section.querySelectorAll('[data-role="replaceOne"]').forEach(btn => {
+    btn.onclick = function() {
+      replaceOne(this);
+    };
+  });
+  section.querySelectorAll('[data-role="replaceAll"]').forEach(btn => {
+    btn.onclick = function() {
+      replaceAll(this);
+    };
+  });
+  section.querySelectorAll('[data-role="highlightColor"]').forEach(input => {
+    input.onchange = function() {
+      onHighlightColorChange(this);
+    };
+  });
+  section.querySelectorAll('.remove-section-btn').forEach(btn => {
+    btn.onclick = function() {
+      removeSection(this);
+    };
+  });
+  section.querySelectorAll('[data-role="resultHeader"]').forEach(header => {
+    header.onclick = function() {
+      toggleResultList(this);
+    };
+  });
+}
+
+// 初期表示時
+document.addEventListener('DOMContentLoaded', () => {
+  // VSCodeのCtrl+Fハイライト色を取得
+  let rawColor = getComputedStyle(document.documentElement)
+    .getPropertyValue('--vscode-editor-findMatchHighlightBackground');
+  let defaultColor = toColorInputValue(rawColor);
+
+  document.querySelectorAll('.section-frame').forEach(section => {
+    section.querySelectorAll('input[type="color"]').forEach(input => {
+      input.value = defaultColor;
+    });
+    bindSectionEvents(section);
+  });
+  document.querySelector('.add-section-btn').onclick = addSection;
+});
+
+// グローバル公開
+window.search = search;
+window.toggleOption = toggleOption;
+window.toggleRangeMode = toggleRangeMode;
+window.onHighlightColorChange = onHighlightColorChange;
+window.toggleReplaceBox = toggleReplaceBox;
+window.replaceOne = replaceOne;
+window.replaceAll = replaceAll;
+window.onQueryKeyDown = onQueryKeyDown;
+window.addSection = addSection;
+window.removeSection = removeSection;
