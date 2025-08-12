@@ -16,7 +16,7 @@ export class MagicSearchController {
   /**
    * メインの検索処理
    */
-  public static search(
+  public static async search(
     sectionId: string,
     query: string,
     direction: 'up' | 'down' | undefined,
@@ -50,20 +50,8 @@ export class MagicSearchController {
     state.matchPositions = this.getMatchPositions(query, searchText, caseSensitive, word, regex, baseOffset, doc);
 
     this.applyHighlight(editor, color, state);
-
-    vscode.window.setStatusBarMessage(`一致: ${state.matchPositions.length}件`, 2000);
-    if (state.matchPositions.length === 0) {
-      state.currentIndex = 0;
-      return;
-    }
-
     this.updateCurrentIndex(direction, state);
     this.selectAndDecorate(editor, color, state);
-
-    vscode.window.setStatusBarMessage(
-      `一致: ${state.matchPositions.length}件 (${state.currentIndex + 1}/${state.matchPositions.length})`,
-      2000
-    );
   }
 
   /**
