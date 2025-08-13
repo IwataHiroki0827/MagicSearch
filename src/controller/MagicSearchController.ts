@@ -171,8 +171,8 @@ export class MagicSearchController {
       backgroundColor: color + '66',
       borderRadius: '2px',
     });
-    // アクティブなエディタのファイルだけを対象にする
     const fileName = editor.document.fileName;
+    // ★ 現在のセクションの検索結果のみをハイライト
     const ranges = state.matchPositions
       .filter((m: any) => m.fileName === fileName)
       .map((m: any) => m.range);
