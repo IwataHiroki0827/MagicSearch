@@ -13,6 +13,7 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
 
   // ★ 検索ワードが空の場合はリストをリセット
   if (!msg.text || msg.text.trim() === '') {
+    MagicSearchController.clearHighlight(msg.sectionId);
     view.webview.postMessage({
       command: 'showResults',
       sectionId: msg.sectionId,
@@ -51,8 +52,9 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     state.color = msg.color; // ← 追加
   }
 
-  // ★ 検索結果が0件の場合はWebviewに空データを送信してリセット
+  // ★ 検索結果が0件の場合はハイライトもリセット
   if (!state || !state.matchPositions || state.matchPositions.length === 0) {
+    MagicSearchController.clearHighlight(msg.sectionId);
     view.webview.postMessage({
       command: 'showResults',
       sectionId: msg.sectionId,
