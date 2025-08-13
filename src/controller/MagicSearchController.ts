@@ -27,7 +27,7 @@ export class MagicSearchController {
     regex?: boolean,
     text?: string,
     baseOffset: number = 0,
-    rangeMode?: boolean // ←追加
+    rangeMode?: boolean
   ) {
     console.log(`[MagicSearchController] search called. sectionId="${sectionId}", query="${query}", direction="${direction}", color="${color}", caseSensitive=${caseSensitive}, word=${word}, regex=${regex}`);
 
@@ -57,11 +57,33 @@ export class MagicSearchController {
       return;
     }
 
-    if (!direction) {
-      state.currentIndex = 0;
+    // ★ キャレット位置を取得
+    const cursorPos = editor.selection.active;
+    let newIndex = 0;
+
+    if (direction === 'down') {
+      // キャレットより後ろの最初のマッチ
+      newIndex = matches.findIndex(m => {
+        if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
+        return m.range.start.isAfter(cursorPos);
+      });
+      if (newIndex === -1) newIndex = 0; // なければ先頭
+    } else if (direction === 'up') {
+      // キャレットより前の最後のマッチ
+      const reversed = [...matches].reverse();
+      let revIndex = reversed.findIndex(m => {
+        if (m.fileName !== doc.fileName) return m.fileName < doc.fileName;
+        return m.range.end.isBefore(cursorPos);
+      });
+      if (revIndex === -1) {
+        newIndex = matches.length - 1; // なければ末尾
+      } else {
+        newIndex = matches.length - 1 - revIndex;
+      }
     } else {
-      this.updateCurrentIndex(direction, state);
+      newIndex = 0;
     }
+    state.currentIndex = newIndex;
 
     this.applyHighlight(editor, color, state);
     this.selectAndDecorate(editor, color, state);
@@ -146,7 +168,7 @@ export class MagicSearchController {
       state.highlightDecoration.dispose();
     }
     state.highlightDecoration = vscode.window.createTextEditorDecorationType({
-      backgroundColor: color + '40',
+      backgroundColor: color + '66',
       borderRadius: '2px',
     });
     // アクティブなエディタのファイルだけを対象にする
@@ -186,8 +208,8 @@ export class MagicSearchController {
       state.currentDecoration.dispose();
     }
     state.currentDecoration = vscode.window.createTextEditorDecorationType({
-      backgroundColor: color + '80',
-      border: '1px solid orange',
+      backgroundColor: color + '99', // ← 透明度を0xCC(約80%)に変更
+      border: '2px solid orange',    // ← 枠線を太くして目立たせる
       borderRadius: '2px',
     });
 
