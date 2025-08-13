@@ -7,9 +7,21 @@ import { MagicSearchController } from '../../controller/MagicSearchController';
  * @param view WebviewViewインスタンス
  * @param msg Webviewから受け取ったメッセージ（検索条件や範囲情報などを含む）
  */
-export function handleSearch(view: vscode.WebviewView, msg: any) {
+export async function handleSearch(view: vscode.WebviewView, msg: any) {
   const editor = vscode.window.activeTextEditor;
   if (!editor) return;
+
+  // ★ 検索ワードが空の場合はリストをリセット
+  if (!msg.text || msg.text.trim() === '') {
+    view.webview.postMessage({
+      command: 'showResults',
+      sectionId: msg.sectionId,
+      matches: [],
+      currentIndex: 0,
+      lines: []
+    });
+    return;
+  }
 
   let text = editor.document.getText();
   let baseOffset = 0;
@@ -20,8 +32,7 @@ export function handleSearch(view: vscode.WebviewView, msg: any) {
     baseOffset = msg.rangeStart;
   }
 
-  // sectionIdを先頭に追加
-  MagicSearchController.search(
+  await MagicSearchController.search(
     msg.sectionId,
     msg.text,
     msg.direction,
@@ -30,23 +41,95 @@ export function handleSearch(view: vscode.WebviewView, msg: any) {
     msg.word,
     msg.regex,
     text,
-    baseOffset
+    baseOffset,
+    msg.rangeMode // ←追加
   );
-
-  const doc = editor.document;
-  const lines = [];
-  for (let i = 0; i < doc.lineCount; i++) {
-    lines.push(doc.lineAt(i).text);
-  }
 
   // セクションごとの状態から取得
   const state = MagicSearchController.getSectionState(msg.sectionId);
-  const matches = state?.matchPositions?.map((range: vscode.Range) => ({
-    line: range.start.line,
-    start: range.start.character,
-    end: range.end.character
-  })) ?? [];
-  const currentIndex = state?.currentIndex ?? 0;
+  if (state) {
+    state.color = msg.color; // ← 追加
+  }
+
+  // ★ 検索結果が0件の場合はWebviewに空データを送信してリセット
+  if (!state || !state.matchPositions || state.matchPositions.length === 0) {
+    view.webview.postMessage({
+      command: 'showResults',
+      sectionId: msg.sectionId,
+      matches: [],
+      currentIndex: 0,
+      lines: []
+    });
+    return;
+  }
+
+  // ...（ここから下はヒットが1件以上の場合のみ実行）...
+  const matches = state.matchPositions.map((item: { fileName: string, range: vscode.Range }) => ({
+    fileName: item.fileName,
+    line: item.range.start.line,
+    start: item.range.start.character,
+    end: item.range.end.character
+  }));
+  const currentIndex = state.currentIndex;
+
+  // 各マッチごとに、そのファイルから該当行を取得
+  const lines: string[] = [];
+  if (state && Array.isArray(state.matchPositions) && state.matchPositions.length > 0) {
+    for (const m of state.matchPositions) {
+      if (!m || typeof m.fileName !== 'string' || !m.range) {
+        lines.push('');
+        continue;
+      }
+      try {
+        const doc = await vscode.workspace.openTextDocument(m.fileName);
+        const lineNum = m.range.start.line;
+        if (lineNum >= 0 && lineNum < doc.lineCount) {
+          lines.push(doc.lineAt(lineNum).text);
+        } else {
+          lines.push('');
+        }
+      } catch {
+        lines.push('');
+      }
+    }
+  }
+
+  // ★ ここでcurrentIndexのファイルがアクティブでなければジャンプ
+  if (state && state.matchPositions && state.matchPositions.length > 0) {
+    const match = state.matchPositions[state.currentIndex];
+    let editorToDecorate = vscode.window.activeTextEditor;
+    // まず現在のエディタのハイライトを解除
+    if (editorToDecorate) {
+      MagicSearchController.applyHighlight(editorToDecorate, '', { ...state, matchPositions: [] });
+      MagicSearchController.selectAndDecorate(editorToDecorate, '', { ...state, matchPositions: [] });
+    }
+    // ファイルが違う場合はジャンプ
+    if (!editorToDecorate || editorToDecorate.document.fileName !== match.fileName) {
+      const doc = await vscode.workspace.openTextDocument(match.fileName);
+      await vscode.window.showTextDocument(doc, { preview: false });
+      editorToDecorate = vscode.window.activeTextEditor;
+    }
+    // 新しいエディタでハイライト・強調表示
+    if (editorToDecorate) {
+      MagicSearchController.applyHighlight(editorToDecorate, msg.color, state);
+      MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
+
+      const allStates = MagicSearchController.getAllSectionStates?.() || MagicSearchController['sectionStates'];
+      if (allStates) {
+        for (const [sectionId, sectionState] of (allStates.entries ? allStates.entries() : Object.entries(allStates))) {
+          const color = sectionState.color || msg.color;
+          MagicSearchController.applyHighlight(editorToDecorate, color, sectionState);
+        }
+      }
+      MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
+
+      // ★ ジャンプ後にWebviewへフォーカスコマンド送信
+      view.webview.postMessage({
+        command: 'focusQuery',
+        sectionId: msg.sectionId
+      });
+    }
+  }
 
   view.webview.postMessage({
     command: 'showResults',

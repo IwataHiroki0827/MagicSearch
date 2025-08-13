@@ -97,14 +97,21 @@ window.addEventListener('message', event => {
     state.lines = msg.lines;
     updateResultView(msg.sectionId);
   }
+  // ★ 追加: 置換後の再検索コマンドを受けて再検索
+  if (msg.command === 'search') {
+    const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
+    if (section) {
+      search(undefined, section.querySelector('[data-role="query"]'));
+    }
+  }
+  if (msg.command === 'focusQuery') {
+    const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
+    if (section) {
+      const input = section.querySelector('[data-role="query"]');
+      if (input) input.focus();
+    }
+  }
 });
-
-// 検索結果欄の開閉
-//document.addEventListener('DOMContentLoaded', () => {
-//  document.querySelectorAll('[data-role="resultHeader"]').forEach(header => {
-//    header.onclick = () => toggleResultList(header);
-//  });
-//});
 
 function toggleResultList(header) {
   const sectionId = getSectionIdFromElem(header);
@@ -131,10 +138,11 @@ function updateResultView(sectionId) {
     : `${currentIndex + 1}件目/${matches.length}件`;
   statusElem.textContent = status;
 
-  const focusLine = (matches.length === 0)
-    ? ''
-    : `<span>${lines[matches[currentIndex].line]}</span>
-       <span style="float:right; color:#888; font-size:0.9em;">${matches[currentIndex].line + 1}行目</span>`;
+  const focusLine =
+    (matches.length === 0 || lines.length === 0 || lines[currentIndex] === undefined)
+      ? ''
+      : `<span>${lines[currentIndex]}</span>
+         <span style="float:right; color:#888; font-size:0.9em;">${matches[currentIndex].line + 1}行目</span>`;
   focusLineElem.innerHTML = resultOpen ? '' : focusLine;
 
   toggleIconElem.textContent = resultOpen ? '▼' : '▲';
@@ -142,15 +150,35 @@ function updateResultView(sectionId) {
   if (resultOpen) {
     resultList.style.display = 'block';
     resultList.innerHTML = '';
+
+    // ファイルごとにグループ化
+    const fileGroups = {};
     matches.forEach((m, i) => {
-      const div = document.createElement('div');
-      div.className = 'result-item' + (i === currentIndex ? ' active' : '');
-      div.innerHTML = `
-        <span>${lines[m.line]}</span>
-        <span style="float:right; color:#888; font-size:0.9em;">${m.line + 1}行目</span>
-      `;
-      div.onclick = () => jumpTo(i, sectionId);
-      resultList.appendChild(div);
+      if (!fileGroups[m.fileName]) fileGroups[m.fileName] = [];
+      fileGroups[m.fileName].push({ ...m, matchIndex: i });
+    });
+
+    Object.keys(fileGroups).forEach(fileName => {
+      // ファイルパスブロック
+      const fileBlock = document.createElement('div');
+      fileBlock.className = 'result-file-block';
+      fileBlock.style.margin = '8px 0 4px 0';
+      fileBlock.innerHTML = `<div style="color:#888;font-size:0.95em;font-weight:bold;margin-bottom:2px;">${fileName}</div>`;
+
+      // 各マッチ行
+      fileGroups[fileName].forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'result-item' + (m.matchIndex === currentIndex ? ' active' : '');
+        div.style.marginLeft = '1em';
+        div.innerHTML = `
+          <span>${lines[m.matchIndex]}</span>
+          <span style="float:right; color:#888; font-size:0.9em;">${m.line + 1}行目</span>
+        `;
+        div.onclick = () => jumpTo(m.matchIndex, sectionId);
+        fileBlock.appendChild(div);
+      });
+
+      resultList.appendChild(fileBlock);
     });
   } else {
     resultList.style.display = 'none';

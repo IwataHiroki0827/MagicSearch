@@ -14,11 +14,15 @@ export function handleReplaceAll(view: vscode.WebviewView, msg: any) {
 
   editor.edit(editBuilder => {
     // 後ろから置換しないと範囲がずれる
-    [...state.matchPositions].reverse().forEach(range => {
-      editBuilder.replace(range, msg.replaceText);
+    [...state.matchPositions].reverse().forEach(match => {
+      if (match.fileName === editor.document.fileName) {
+        editBuilder.replace(match.range, msg.replaceText);
+      }
     });
   }).then(() => {
-    // 置換後に再検索や結果更新が必要ならここで
+    // 1. 置換後にハイライトをクリア
+    MagicSearchController.clearHighlight(msg.sectionId);
+    // 2. その後、再検索（Webviewにコマンド送信）
     view.webview.postMessage({ command: 'search', sectionId: msg.sectionId, direction: undefined });
   });
 }

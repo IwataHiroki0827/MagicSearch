@@ -13,10 +13,19 @@ export function handleReplaceOne(view: vscode.WebviewView, msg: any) {
   if (!state || !state.matchPositions || state.matchPositions.length === 0) return;
   const idx = state.currentIndex;
   const match = state.matchPositions[idx];
-  editor.edit(editBuilder => {
-    editBuilder.replace(match, msg.replaceText);
-  }).then(() => {
-    // 検索を再実行して次のマッチにフォーカス
-    view.webview.postMessage({ command: 'search', sectionId: msg.sectionId, direction: 'down' });
+  if (!match) return;
+
+  // 対象ファイルを開く
+  vscode.workspace.openTextDocument(match.fileName).then(doc => {
+    vscode.window.showTextDocument(doc, { preview: false }).then(editor => {
+      editor.edit(editBuilder => {
+        editBuilder.replace(match.range, msg.replaceText);
+      }).then(() => {
+        // 1. 置換後にハイライトをクリア
+        MagicSearchController.clearHighlight(msg.sectionId);
+        // 2. 再検索
+        view.webview.postMessage({ command: 'search', sectionId: msg.sectionId, direction: 'down' });
+      });
+    });
   });
 }
