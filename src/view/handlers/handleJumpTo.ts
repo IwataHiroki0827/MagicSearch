@@ -26,20 +26,19 @@ export async function handleJumpTo(view: vscode.WebviewView, msg: any) {
   // 強調表示・ジャンプ（選択中セクション）
   MagicSearchController.jumpTo(msg.sectionId, msg.index, msg.color);
 
-  // --- ここから全セクション分のハイライトを適用 ---
-  // MagicSearchController.sectionStatesにアクセスするため、getterを追加するか、ここで直接アクセス
-  // ここではgetterを追加したと仮定
-  const allStates = MagicSearchController.getAllSectionStates?.() || MagicSearchController['sectionStates'];
+  // ★ 全セクション分のハイライトを全エディタに適用
+  const allStates = MagicSearchController.getAllSectionStates();
   if (allStates) {
-    for (const [sectionId, sectionState] of (allStates.entries ? allStates.entries() : Object.entries(allStates))) {
-      // そのセクションの色を取得（Webviewからもらうか、状態に保持しておく必要あり）
-      // ここでは仮にsectionState.colorがあるとする
+    for (const [sectionId, sectionState] of allStates.entries()) {
       const color = sectionState.color || msg.color;
-      MagicSearchController.applyHighlight(editorToDecorate, color, sectionState);
+      // 全エディタにハイライトを適用
+      if (sectionState.matchPositions && sectionState.matchPositions.length > 0) {
+        MagicSearchController.applyHighlightToAllEditors(color, sectionState);
+      }
     }
   }
-  // --- ここまで追加 ---
 
+  // 選択中マッチの強調表示
   MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
 
   // ★ 各マッチごとに、そのファイルから該当行を取得

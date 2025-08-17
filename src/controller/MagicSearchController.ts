@@ -85,7 +85,8 @@ export class MagicSearchController {
     }
     state.currentIndex = newIndex;
 
-    this.applyHighlight(editor, color, state);
+    // ★ 全エディタでハイライトを適用
+    this.applyHighlightToAllEditors(color, state);
     this.selectAndDecorate(editor, color, state);
   }
 
@@ -160,23 +161,45 @@ export class MagicSearchController {
   }
 
   /**
-   * 常時ハイライトを適用
+   * ★ 全エディタに常時ハイライトを適用（修正版）
    */
-  public static applyHighlight(editor: vscode.TextEditor, color: string, state: any) {
+  public static applyHighlightToAllEditors(color: string, state: any) {
+    // 既存のハイライト装飾を削除
     if (state.highlightDecoration) {
-      editor.setDecorations(state.highlightDecoration, []);
+      // 全エディタから既存のハイライトを削除
+      vscode.window.visibleTextEditors.forEach(editor => {
+        if (state.highlightDecoration) {
+          editor.setDecorations(state.highlightDecoration, []);
+        }
+      });
       state.highlightDecoration.dispose();
     }
+
+    // 新しいハイライト装飾を作成
     state.highlightDecoration = vscode.window.createTextEditorDecorationType({
       backgroundColor: color + '66',
       borderRadius: '2px',
     });
-    const fileName = editor.document.fileName;
-    // ★ 現在のセクションの検索結果のみをハイライト
-    const ranges = state.matchPositions
-      .filter((m: any) => m.fileName === fileName)
-      .map((m: any) => m.range);
-    editor.setDecorations(state.highlightDecoration, ranges);
+
+    // 全エディタでハイライトを適用
+    vscode.window.visibleTextEditors.forEach(editor => {
+      const fileName = editor.document.fileName;
+      // 現在のセクションの検索結果のみをハイライト
+      const ranges = state.matchPositions
+        .filter((m: any) => m.fileName === fileName)
+        .map((m: any) => m.range);
+
+      if (ranges.length > 0 && state.highlightDecoration) {
+        editor.setDecorations(state.highlightDecoration, ranges);
+      }
+    });
+  }
+
+  /**
+   * ★ 既存メソッドは全エディタ対応版を呼び出すように変更
+   */
+  public static applyHighlight(editor: vscode.TextEditor, color: string, state: any) {
+    this.applyHighlightToAllEditors(color, state);
   }
 
   /**
@@ -203,22 +226,34 @@ export class MagicSearchController {
     if (!currentMatch) return;
     const currentRange = currentMatch.range;
 
+    // 既存の現在マッチ装飾を削除
     if (state.currentDecoration) {
-      editor.setDecorations(state.currentDecoration, []);
+      vscode.window.visibleTextEditors.forEach(ed => {
+        ed.setDecorations(state.currentDecoration!, []);
+      });
       state.currentDecoration.dispose();
     }
+
+    // 新しい現在マッチ装飾を作成
     state.currentDecoration = vscode.window.createTextEditorDecorationType({
       backgroundColor: color + '99', // ← 透明度を0xCC(約80%)に変更
       border: '2px solid orange',    // ← 枠線を太くして目立たせる
       borderRadius: '2px',
     });
 
+    // アクティブエディタでの選択とスクロール
     editor.selection = new vscode.Selection(
       currentRange.start,
       currentRange.end
     );
     editor.revealRange(currentRange, vscode.TextEditorRevealType.InCenter);
-    editor.setDecorations(state.currentDecoration, [currentRange]);
+
+    // 全エディタで現在マッチの装飾を適用
+    vscode.window.visibleTextEditors.forEach(ed => {
+      if (ed.document.fileName === currentMatch.fileName && state.currentDecoration) {
+        ed.setDecorations(state.currentDecoration, [currentRange]);
+      }
+    });
   }
 
   /**
@@ -252,19 +287,53 @@ export class MagicSearchController {
    */
   public static clearHighlight(sectionId: string) {
     const state = this.sectionStates.get(sectionId);
-    const editor = vscode.window.activeTextEditor;
-    if (state && editor) {
+    if (state) {
+      // 全エディタからハイライトを削除
       if (state.highlightDecoration) {
-        editor.setDecorations(state.highlightDecoration, []);
+        vscode.window.visibleTextEditors.forEach(editor => {
+          if (state.highlightDecoration) {
+            editor.setDecorations(state.highlightDecoration, []);
+          }
+        });
         state.highlightDecoration.dispose();
         state.highlightDecoration = undefined;
       }
       if (state.currentDecoration) {
-        editor.setDecorations(state.currentDecoration, []);
+        vscode.window.visibleTextEditors.forEach(editor => {
+          if (state.currentDecoration) {
+            editor.setDecorations(state.currentDecoration, []);
+          }
+        });
         state.currentDecoration.dispose();
         state.currentDecoration = undefined;
       }
     }
     this.sectionStates.delete(sectionId);
+  }
+
+  /**
+   * ★ 新規エディタが開かれた時に既存のハイライトを適用するメソッド
+   */
+  public static applyExistingHighlights(editor: vscode.TextEditor) {
+    for (const [sectionId, state] of this.sectionStates) {
+      if (state.highlightDecoration && state.matchPositions) {
+        const fileName = editor.document.fileName;
+        const ranges = state.matchPositions
+          .filter((m: any) => m.fileName === fileName)
+          .map((m: any) => m.range);
+
+        if (ranges.length > 0 && state.highlightDecoration) {
+          editor.setDecorations(state.highlightDecoration, ranges);
+        }
+
+        // 現在のマッチが表示されているファイルなら、現在マッチの装飾も適用
+        if (state.currentDecoration && state.matchPositions[state.currentIndex]) {
+          const currentMatch = state.matchPositions[state.currentIndex];
+          if (currentMatch.fileName === fileName && state.currentDecoration) {
+            editor.setDecorations(state.currentDecoration, [currentMatch.range]);
+          }
+        }
+      }
+    }
   }
 }

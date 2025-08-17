@@ -2,30 +2,52 @@ import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 
 /**
- * 現在フォーカスの当たっている検索結果を置換し、次のマッチにフォーカスを移動
+ * 現在フォーカスの当たっている検索結果を置換し、次のマッチにジャンプして強調表示
  */
-export function handleReplaceOne(view: vscode.WebviewView, msg: any) {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) return;
-
+export async function handleReplaceOne(view: vscode.WebviewView, msg: any) {
   // セクションごとの状態を取得
   const state = MagicSearchController.getSectionState(msg.sectionId);
   if (!state || !state.matchPositions || state.matchPositions.length === 0) return;
-  const idx = state.currentIndex;
-  const match = state.matchPositions[idx];
+
+  const currentIdx = state.currentIndex;
+  const match = state.matchPositions[currentIdx];
   if (!match) return;
 
-  // 対象ファイルを開く
-  vscode.workspace.openTextDocument(match.fileName).then(doc => {
-    vscode.window.showTextDocument(doc, { preview: false }).then(editor => {
-      editor.edit(editBuilder => {
-        editBuilder.replace(match.range, msg.replaceText);
-      }).then(() => {
-        // 1. 置換後にハイライトをクリア
-        MagicSearchController.clearHighlight(msg.sectionId);
-        // 2. 再検索
-        view.webview.postMessage({ command: 'search', sectionId: msg.sectionId, direction: 'down' });
-      });
+  try {
+    // 対象ファイルを開く
+    const document = await vscode.workspace.openTextDocument(match.fileName);
+    const editor = await vscode.window.showTextDocument(document, { preview: false });
+
+    // 編集を実行
+    const editResult = await editor.edit(editBuilder => {
+      editBuilder.replace(match.range, msg.replaceText);
     });
-  });
+
+    if (editResult) {
+      console.log(`[handleReplaceOne] Successfully replaced match at ${match.fileName}:${match.range.start.line + 1}`);
+
+      // 置換成功後の処理
+      // 1. 置換後にハイライトをクリア
+      MagicSearchController.clearHighlight(msg.sectionId);
+
+      // 2. Webviewに再検索を指示（次のマッチに移動）
+      // この方式により、Webview側で元の検索条件を使って再検索が実行される
+      view.webview.postMessage({
+        command: 'search',
+        sectionId: msg.sectionId,
+        direction: 'down'
+      });
+
+      // 3. ステータス表示
+      vscode.window.setStatusBarMessage('置換完了', 1000);
+
+    } else {
+      console.error('[handleReplaceOne] Edit operation failed');
+      vscode.window.showErrorMessage('置換操作が失敗しました');
+    }
+
+  } catch (error) {
+    console.error(`[handleReplaceOne] Failed to replace in ${match.fileName}:`, error);
+    vscode.window.showErrorMessage(`置換に失敗しました: ${error}`);
+  }
 }

@@ -17,10 +17,15 @@ export function activate(context: vscode.ExtensionContext) {
 			new MagicSearchSidebarView(context.extensionUri))
   	);
 
+	// ★ アクティブエディタ変更時のイベントリスナー
 	vscode.window.onDidChangeActiveTextEditor(editor => {
 		if (!editor) return;
+
+		// 既存のハイライトを新しいエディタに適用
+		MagicSearchController.applyExistingHighlights(editor);
+
+		// 各セクションの現在マッチの更新処理
 		for (const [sectionId, state] of MagicSearchController.getAllSectionStates()) {
-			// このエディタのファイルにマッチがある場合のみ
 			const fileName = editor.document.fileName;
 			const fileMatches = state.matchPositions
 				.map((m: any, idx: number) => ({ ...m, idx }))
@@ -29,14 +34,17 @@ export function activate(context: vscode.ExtensionContext) {
 			if (fileMatches.length > 0) {
 				// ★ ファイル内の最初のマッチを強調表示
 				state.currentIndex = fileMatches[0].idx;
-				MagicSearchController.applyHighlight(editor, state.color || '#ffff00', state);
 				MagicSearchController.selectAndDecorate(editor, state.color || '#ffff00', state);
-			} else {
-				// ★ このファイルにマッチがなければ強調表示を解除
-				MagicSearchController.applyHighlight(editor, state.color || '#ffff00', { ...state, matchPositions: [] });
-				MagicSearchController.selectAndDecorate(editor, state.color || '#ffff00', { ...state, matchPositions: [] });
 			}
 		}
+	});
+
+	// ★ 新しいエディタが表示された時のイベントリスナー（分割表示対応）
+	vscode.window.onDidChangeVisibleTextEditors(editors => {
+		// 新しく表示されたエディタに既存のハイライトを適用
+		editors.forEach(editor => {
+			MagicSearchController.applyExistingHighlights(editor);
+		});
 	});
 }
 

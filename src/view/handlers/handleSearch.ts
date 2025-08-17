@@ -100,29 +100,29 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
   if (state && state.matchPositions && state.matchPositions.length > 0) {
     const match = state.matchPositions[state.currentIndex];
     let editorToDecorate = vscode.window.activeTextEditor;
-    // まず現在のエディタのハイライトを解除
-    if (editorToDecorate) {
-      MagicSearchController.applyHighlight(editorToDecorate, '', { ...state, matchPositions: [] });
-      MagicSearchController.selectAndDecorate(editorToDecorate, '', { ...state, matchPositions: [] });
-    }
+
     // ファイルが違う場合はジャンプ
     if (!editorToDecorate || editorToDecorate.document.fileName !== match.fileName) {
       const doc = await vscode.workspace.openTextDocument(match.fileName);
       await vscode.window.showTextDocument(doc, { preview: false });
       editorToDecorate = vscode.window.activeTextEditor;
     }
-    // 新しいエディタでハイライト・強調表示
-    if (editorToDecorate) {
-      MagicSearchController.applyHighlight(editorToDecorate, msg.color, state);
-      MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
 
-      const allStates = MagicSearchController.getAllSectionStates?.() || MagicSearchController['sectionStates'];
-      if (allStates) {
-        for (const [sectionId, sectionState] of (allStates.entries ? allStates.entries() : Object.entries(allStates))) {
-          const color = sectionState.color || msg.color;
-          MagicSearchController.applyHighlight(editorToDecorate, color, sectionState);
+    // ★ 全エディタでハイライト・強調表示
+    if (editorToDecorate) {
+      // 全エディタに現在セクションのハイライトを適用
+      MagicSearchController.applyHighlightToAllEditors(msg.color, state);
+
+      // 他の全セクションのハイライトも全エディタに適用
+      const allStates = MagicSearchController.getAllSectionStates();
+      for (const [sectionId, sectionState] of allStates.entries()) {
+        if (sectionId !== msg.sectionId) {  // 現在のセクションは上で処理済み
+          const color = sectionState.color || '#ffff00';
+          MagicSearchController.applyHighlightToAllEditors(color, sectionState);
         }
       }
+
+      // 選択中マッチの強調表示
       MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
 
       // ★ ジャンプ後にWebviewへフォーカスコマンド送信
