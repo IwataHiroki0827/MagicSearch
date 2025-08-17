@@ -62,7 +62,6 @@ function toggleRangeMode(btn) {
 // 検索実行
 function search(direction, btn) {
   const sectionId = getSectionIdFromElem(btn);
-  console.log(`[sidebar.js] search called. sectionId="${sectionId}", direction="${direction}"`);
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const state = getSectionState(sectionId);
   const text = section.querySelector('[data-role="query"]').value;
@@ -82,7 +81,7 @@ function search(direction, btn) {
   });
 }
 
-// ★ 置換後の適切な位置への再検索
+// 置換後の適切な位置への再検索
 function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replacedFileName, totalMatches) {
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const state = getSectionState(sectionId);
@@ -93,7 +92,7 @@ function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replaced
     command: 'search',
     sectionId,
     text,
-    direction: undefined, // 方向指定なしで全体検索
+    direction: undefined,
     color,
     caseSensitive: state.options.case,
     word: state.options.word,
@@ -101,7 +100,6 @@ function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replaced
     rangeMode: state.rangeMode,
     rangeStart: state.rangeStart,
     rangeEnd: state.rangeEnd,
-    // ★ 置換情報を追加
     afterReplace: true,
     replacedIndex: replacedIndex,
     replacedPosition: replacedPosition,
@@ -125,14 +123,12 @@ window.addEventListener('message', event => {
     state.lines = msg.lines;
     updateResultView(msg.sectionId);
   }
-  // ★ 追加: 置換後の再検索コマンドを受けて再検索
   if (msg.command === 'search') {
     const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
     if (section) {
       search(undefined, section.querySelector('[data-role="query"]'));
     }
   }
-  // ★ 新しく追加: 置換完了後の特別な処理
   if (msg.command === 'replaceOneComplete') {
     searchAfterReplace(
       msg.sectionId,
@@ -147,6 +143,16 @@ window.addEventListener('message', event => {
     if (section) {
       const input = section.querySelector('[data-role="query"]');
       if (input) input.focus();
+    }
+  }
+  if (msg.command === 'focusReplaceText') {
+    const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
+    if (section) {
+      const input = section.querySelector('[data-role="replaceText"]');
+      if (input) {
+        input.focus();
+        input.select(); // テキストを選択状態にして置き換えやすくする
+      }
     }
   }
 });
@@ -291,6 +297,13 @@ function onQueryKeyDown(event, input) {
   }
 }
 
+// 置換テキストボックスでEnterキーで1つ置換
+function onReplaceKeyDown(event, input) {
+  if (event.key === 'Enter') {
+    replaceOne(input);
+  }
+}
+
 // 色指定の変換
 function toColorInputValue(vscodeColor, fallback = '#ffff00') {
   // rgba(255, 255, 0, 0.5) → #ffff00
@@ -376,6 +389,11 @@ function bindSectionEvents(section) {
   section.querySelectorAll('[data-role="query"]').forEach(input => {
     input.onkeydown = function(e) {
       onQueryKeyDown(e, this);
+    };
+  });
+  section.querySelectorAll('[data-role="replaceText"]').forEach(input => {
+    input.onkeydown = function(e) {
+      onReplaceKeyDown(e, this);
     };
   });
   section.querySelectorAll('[data-role="searchDown"]').forEach(btn => {
@@ -466,5 +484,6 @@ window.toggleReplaceBox = toggleReplaceBox;
 window.replaceOne = replaceOne;
 window.replaceAll = replaceAll;
 window.onQueryKeyDown = onQueryKeyDown;
+window.onReplaceKeyDown = onReplaceKeyDown;
 window.addSection = addSection;
 window.removeSection = removeSection;

@@ -51,6 +51,14 @@ export async function handleReplaceOne(view: vscode.WebviewView, msg: any) {
       // 3. ステータス表示
       vscode.window.setStatusBarMessage('置換完了', 1000);
 
+      // 4. 置換後に置換テキストボックスにフォーカスを戻す
+      setTimeout(() => {
+        view.webview.postMessage({
+          command: 'focusReplaceText',
+          sectionId: msg.sectionId
+        });
+      }, 100);
+
     } else {
       console.error('[handleReplaceOne] Edit operation failed');
       vscode.window.showErrorMessage('置換操作が失敗しました');
