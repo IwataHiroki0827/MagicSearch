@@ -27,9 +27,14 @@ export class MagicSearchController {
     regex?: boolean,
     text?: string,
     baseOffset: number = 0,
-    rangeMode?: boolean
+    rangeMode?: boolean,
+    afterReplace?: boolean,
+    replacedIndex?: number,
+    replacedPosition?: { line: number, character: number },
+    replacedFileName?: string,
+    originalTotalMatches?: number
   ) {
-    console.log(`[MagicSearchController] search called. sectionId="${sectionId}", query="${query}", direction="${direction}", color="${color}", caseSensitive=${caseSensitive}, word=${word}, regex=${regex}`);
+    console.log(`[MagicSearchController] search called. sectionId="${sectionId}", query="${query}", direction="${direction}", color="${color}", afterReplace=${afterReplace}`);
 
     const editor = vscode.window.activeTextEditor;
     if (!editor || !query) return;
@@ -57,32 +62,53 @@ export class MagicSearchController {
       return;
     }
 
-    // ★ キャレット位置を取得
-    const cursorPos = editor.selection.active;
     let newIndex = 0;
 
-    if (direction === 'down') {
-      // キャレットより後ろの最初のマッチ
+    // ★ 置換後の特別な処理
+    if (afterReplace && replacedIndex !== undefined && replacedPosition && replacedFileName && originalTotalMatches) {
+      // 置換された位置より後の最初のマッチを探す
       newIndex = matches.findIndex(m => {
-        if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
-        return m.range.start.isAfter(cursorPos);
+        // ファイル名で比較
+        if (m.fileName !== replacedFileName) return m.fileName > replacedFileName;
+        // 同じファイル内なら位置で比較
+        if (m.range.start.line !== replacedPosition.line) return m.range.start.line > replacedPosition.line;
+        return m.range.start.character > replacedPosition.character;
       });
-      if (newIndex === -1) newIndex = 0; // なければ先頭
-    } else if (direction === 'up') {
-      // キャレットより前の最後のマッチ
-      const reversed = [...matches].reverse();
-      let revIndex = reversed.findIndex(m => {
-        if (m.fileName !== doc.fileName) return m.fileName < doc.fileName;
-        return m.range.end.isBefore(cursorPos);
-      });
-      if (revIndex === -1) {
-        newIndex = matches.length - 1; // なければ末尾
-      } else {
-        newIndex = matches.length - 1 - revIndex;
+
+      // 見つからなければ最初のマッチ（ループ）
+      if (newIndex === -1) {
+        newIndex = 0;
       }
+      
+      console.log(`[MagicSearchController] After replace: replacedIndex=${replacedIndex}, newIndex=${newIndex}, totalBefore=${originalTotalMatches}, totalAfter=${matches.length}`);
     } else {
-      newIndex = 0;
+      // ★ 通常の検索処理
+      const cursorPos = editor.selection.active;
+
+      if (direction === 'down') {
+        // キャレットより後ろの最初のマッチ
+        newIndex = matches.findIndex(m => {
+          if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
+          return m.range.start.isAfter(cursorPos);
+        });
+        if (newIndex === -1) newIndex = 0; // なければ先頭
+      } else if (direction === 'up') {
+        // キャレットより前の最後のマッチ
+        const reversed = [...matches].reverse();
+        let revIndex = reversed.findIndex(m => {
+          if (m.fileName !== doc.fileName) return m.fileName < doc.fileName;
+          return m.range.end.isBefore(cursorPos);
+        });
+        if (revIndex === -1) {
+          newIndex = matches.length - 1; // なければ末尾
+        } else {
+          newIndex = matches.length - 1 - revIndex;
+        }
+      } else {
+        newIndex = 0;
+      }
     }
+
     state.currentIndex = newIndex;
 
     // ★ 全エディタでハイライトを適用

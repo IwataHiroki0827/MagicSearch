@@ -43,7 +43,12 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     msg.regex,
     text,
     baseOffset,
-    msg.rangeMode // ←追加
+    msg.rangeMode, // ←追加
+    msg.afterReplace, // ← 置換後フラグ
+    msg.replacedIndex, // ← 置換されたインデックス
+    msg.replacedPosition, // ← 置換された位置
+    msg.replacedFileName, // ← 置換されたファイル名
+    msg.originalTotalMatches // ← 置換前の総マッチ数
   );
 
   // セクションごとの状態から取得

@@ -82,6 +82,34 @@ function search(direction, btn) {
   });
 }
 
+// ★ 置換後の適切な位置への再検索
+function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replacedFileName, totalMatches) {
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const state = getSectionState(sectionId);
+  const text = section.querySelector('[data-role="query"]').value;
+  const color = section.querySelector('[data-role="highlightColor"]').value;
+  
+  vscode.postMessage({
+    command: 'search',
+    sectionId,
+    text,
+    direction: undefined, // 方向指定なしで全体検索
+    color,
+    caseSensitive: state.options.case,
+    word: state.options.word,
+    regex: state.options.regex,
+    rangeMode: state.rangeMode,
+    rangeStart: state.rangeStart,
+    rangeEnd: state.rangeEnd,
+    // ★ 置換情報を追加
+    afterReplace: true,
+    replacedIndex: replacedIndex,
+    replacedPosition: replacedPosition,
+    replacedFileName: replacedFileName,
+    originalTotalMatches: totalMatches
+  });
+}
+
 // エディタから範囲情報や検索結果を受け取る
 window.addEventListener('message', event => {
   const msg = event.data;
@@ -103,6 +131,16 @@ window.addEventListener('message', event => {
     if (section) {
       search(undefined, section.querySelector('[data-role="query"]'));
     }
+  }
+  // ★ 新しく追加: 置換完了後の特別な処理
+  if (msg.command === 'replaceOneComplete') {
+    searchAfterReplace(
+      msg.sectionId,
+      msg.replacedIndex,
+      msg.replacedPosition,
+      msg.replacedFileName,
+      msg.totalMatches
+    );
   }
   if (msg.command === 'focusQuery') {
     const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
@@ -420,6 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // グローバル公開
 window.search = search;
+window.searchAfterReplace = searchAfterReplace;
 window.toggleOption = toggleOption;
 window.toggleRangeMode = toggleRangeMode;
 window.onHighlightColorChange = onHighlightColorChange;

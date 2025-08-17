@@ -13,6 +13,11 @@ export async function handleReplaceOne(view: vscode.WebviewView, msg: any) {
   const match = state.matchPositions[currentIdx];
   if (!match) return;
 
+  // 置換前の情報を保存
+  const totalMatches = state.matchPositions.length;
+  const replacedPosition = match.range.start;
+  const replacedFileName = match.fileName;
+
   try {
     // 対象ファイルを開く
     const document = await vscode.workspace.openTextDocument(match.fileName);
@@ -30,12 +35,17 @@ export async function handleReplaceOne(view: vscode.WebviewView, msg: any) {
       // 1. 置換後にハイライトをクリア
       MagicSearchController.clearHighlight(msg.sectionId);
 
-      // 2. Webviewに再検索を指示（次のマッチに移動）
-      // この方式により、Webview側で元の検索条件を使って再検索が実行される
+      // 2. Webviewに置換完了を通知（置換後の適切な位置にジャンプするため）
       view.webview.postMessage({
-        command: 'search',
+        command: 'replaceOneComplete',
         sectionId: msg.sectionId,
-        direction: 'down'
+        replacedIndex: currentIdx,
+        replacedPosition: {
+          line: replacedPosition.line,
+          character: replacedPosition.character
+        },
+        replacedFileName: replacedFileName,
+        totalMatches: totalMatches
       });
 
       // 3. ステータス表示
