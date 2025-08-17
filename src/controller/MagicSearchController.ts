@@ -86,26 +86,19 @@ export class MagicSearchController {
       const cursorPos = editor.selection.active;
 
       if (direction === 'down') {
-        // キャレットより後ろの最初のマッチ
+        // 現在のインデックスの次に進む
+        newIndex = (state.currentIndex + 1) % matches.length;
+      } else if (direction === 'up') {
+        // 現在のインデックスの前に戻る
+        newIndex = (state.currentIndex - 1 + matches.length) % matches.length;
+      } else {
+        // 方向指定なしの場合は現在の選択位置から最適なマッチを探す
+        const cursorPos = editor.selection.active;
         newIndex = matches.findIndex(m => {
           if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
-          return m.range.start.isAfter(cursorPos);
+          return m.range.start.isAfterOrEqual(cursorPos);
         });
         if (newIndex === -1) newIndex = 0; // なければ先頭
-      } else if (direction === 'up') {
-        // キャレットより前の最後のマッチ
-        const reversed = [...matches].reverse();
-        let revIndex = reversed.findIndex(m => {
-          if (m.fileName !== doc.fileName) return m.fileName < doc.fileName;
-          return m.range.end.isBefore(cursorPos);
-        });
-        if (revIndex === -1) {
-          newIndex = matches.length - 1; // なければ末尾
-        } else {
-          newIndex = matches.length - 1 - revIndex;
-        }
-      } else {
-        newIndex = 0;
       }
     }
 
