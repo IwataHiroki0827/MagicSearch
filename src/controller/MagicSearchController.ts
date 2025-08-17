@@ -14,6 +14,9 @@ export class MagicSearchController {
     color?: string // ← 追加
   }> = new Map();
 
+  // ★ ファイル切り替え時の自動インデックス更新を抑制するフラグ
+  private static suppressAutoIndexUpdate = false;
+
   /**
    * メインの検索処理
    */
@@ -90,7 +93,35 @@ export class MagicSearchController {
         newIndex = (state.currentIndex + 1) % matches.length;
       } else if (direction === 'up') {
         // 現在のインデックスの前に戻る
-        newIndex = (state.currentIndex - 1 + matches.length) % matches.length;
+        const nextIndex = (state.currentIndex - 1 + matches.length) % matches.length;
+        const currentMatch = matches[state.currentIndex];
+        const nextMatch = matches[nextIndex];
+        
+        console.log(`[MagicSearchController] UP search: currentIndex=${state.currentIndex}, nextIndex=${nextIndex}`);
+        console.log(`[MagicSearchController] currentMatch.fileName=${currentMatch?.fileName}`);
+        console.log(`[MagicSearchController] nextMatch.fileName=${nextMatch?.fileName}`);
+        
+        // ファイルが変わる場合の特別処理
+        if (currentMatch && nextMatch && currentMatch.fileName !== nextMatch.fileName) {
+          console.log(`[MagicSearchController] File change detected! Moving to last match in ${nextMatch.fileName}`);
+          // 移動先ファイルの最後のマッチを探す
+          const targetFileName = nextMatch.fileName;
+          const fileMatches = matches
+            .map((m, idx) => ({ match: m, index: idx }))
+            .filter(item => item.match.fileName === targetFileName);
+          
+          console.log(`[MagicSearchController] fileMatches in ${targetFileName}:`, fileMatches.map(fm => fm.index));
+          
+          if (fileMatches.length > 0) {
+            // ファイル内の最後のマッチに移動
+            newIndex = fileMatches[fileMatches.length - 1].index;
+            console.log(`[MagicSearchController] Setting newIndex to last match: ${newIndex}`);
+          } else {
+            newIndex = nextIndex;
+          }
+        } else {
+          newIndex = nextIndex;
+        }
       } else {
         // 方向指定なしの場合は現在の選択位置から最適なマッチを探す
         const cursorPos = editor.selection.active;
@@ -106,7 +137,7 @@ export class MagicSearchController {
 
     // ★ 全エディタでハイライトを適用
     this.applyHighlightToAllEditors(color, state);
-    this.selectAndDecorate(editor, color, state);
+    await this.selectAndDecorate(editor, color, state);
   }
 
   /**
@@ -240,10 +271,29 @@ export class MagicSearchController {
   /**
    * 選択・強調表示
    */
-  public static selectAndDecorate(editor: vscode.TextEditor, color: string, state: any) {
+  public static async selectAndDecorate(editor: vscode.TextEditor, color: string, state: any) {
     const currentMatch = state.matchPositions[state.currentIndex];
     if (!currentMatch) return;
     const currentRange = currentMatch.range;
+
+    console.log(`[MagicSearchController] selectAndDecorate: currentIndex=${state.currentIndex}`);
+    console.log(`[MagicSearchController] currentMatch.fileName=${currentMatch.fileName}`);
+    console.log(`[MagicSearchController] currentRange=${currentRange.start.line}:${currentRange.start.character}-${currentRange.end.character}`);
+    console.log(`[MagicSearchController] editor.fileName=${editor.document.fileName}`);
+
+    // ★ 現在のマッチのファイルがアクティブエディタと異なる場合はファイルを開く
+    if (editor.document.fileName !== currentMatch.fileName) {
+      console.log(`[MagicSearchController] Opening different file: ${currentMatch.fileName}`);
+      // ★ ファイル切り替え時の自動インデックス更新を抑制
+      this.suppressAutoIndexUpdate = true;
+      const doc = await vscode.workspace.openTextDocument(currentMatch.fileName);
+      editor = await vscode.window.showTextDocument(doc, { preview: false });
+      // ★ フラグをクリア（少し遅らせてイベント処理が完了するのを待つ）
+      setTimeout(() => {
+        this.suppressAutoIndexUpdate = false;
+      }, 100);
+      console.log(`[MagicSearchController] File opened, new editor fileName: ${editor.document.fileName}`);
+    }
 
     // 既存の現在マッチ装飾を削除
     if (state.currentDecoration) {
@@ -261,6 +311,7 @@ export class MagicSearchController {
     });
 
     // アクティブエディタでの選択とスクロール
+    console.log(`[MagicSearchController] Setting selection to: ${currentRange.start.line}:${currentRange.start.character}-${currentRange.end.character}`);
     editor.selection = new vscode.Selection(
       currentRange.start,
       currentRange.end
@@ -273,6 +324,15 @@ export class MagicSearchController {
         ed.setDecorations(state.currentDecoration, [currentRange]);
       }
     });
+    
+    console.log(`[MagicSearchController] selectAndDecorate completed`);
+  }
+
+  /**
+   * 自動インデックス更新抑制フラグの状態を取得
+   */
+  public static isSuppressAutoIndexUpdate(): boolean {
+    return this.suppressAutoIndexUpdate;
   }
 
   /**
@@ -292,13 +352,13 @@ export class MagicSearchController {
   /**
    * ジャンプ処理
    */
-  public static jumpTo(sectionId: string, index: number, color: string) {
+  public static async jumpTo(sectionId: string, index: number, color: string) {
     const editor = vscode.window.activeTextEditor;
     if (!editor) return;
     const state = this.getSectionState(sectionId);
     if (!state || !state.matchPositions[index]) return;
     state.currentIndex = index;
-    this.selectAndDecorate(editor, color, state);
+    await this.selectAndDecorate(editor, color, state);
   }
 
   /**

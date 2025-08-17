@@ -24,7 +24,7 @@ export async function handleJumpTo(view: vscode.WebviewView, msg: any) {
   if (!editorToDecorate) return;
 
   // 強調表示・ジャンプ（選択中セクション）
-  MagicSearchController.jumpTo(msg.sectionId, msg.index, msg.color);
+  await MagicSearchController.jumpTo(msg.sectionId, msg.index, msg.color);
 
   // ★ 全セクション分のハイライトを全エディタに適用
   const allStates = MagicSearchController.getAllSectionStates();
@@ -37,9 +37,6 @@ export async function handleJumpTo(view: vscode.WebviewView, msg: any) {
       }
     }
   }
-
-  // 選択中マッチの強調表示
-  MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
 
   // ★ 各マッチごとに、そのファイルから該当行を取得
   const lines: string[] = [];

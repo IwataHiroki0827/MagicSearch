@@ -101,42 +101,24 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     }
   }
 
-  // ★ ここでcurrentIndexのファイルがアクティブでなければジャンプ
-  if (state && state.matchPositions && state.matchPositions.length > 0) {
-    const match = state.matchPositions[state.currentIndex];
-    let editorToDecorate = vscode.window.activeTextEditor;
-
-    // ファイルが違う場合はジャンプ
-    if (!editorToDecorate || editorToDecorate.document.fileName !== match.fileName) {
-      const doc = await vscode.workspace.openTextDocument(match.fileName);
-      await vscode.window.showTextDocument(doc, { preview: false });
-      editorToDecorate = vscode.window.activeTextEditor;
-    }
-
-    // ★ 全エディタでハイライト・強調表示
-    if (editorToDecorate) {
-      // 全エディタに現在セクションのハイライトを適用
-      MagicSearchController.applyHighlightToAllEditors(msg.color, state);
-
-      // 他の全セクションのハイライトも全エディタに適用
-      const allStates = MagicSearchController.getAllSectionStates();
-      for (const [sectionId, sectionState] of allStates.entries()) {
-        if (sectionId !== msg.sectionId) {  // 現在のセクションは上で処理済み
-          const color = sectionState.color || '#ffff00';
-          MagicSearchController.applyHighlightToAllEditors(color, sectionState);
-        }
-      }
-
-      // 選択中マッチの強調表示
-      MagicSearchController.selectAndDecorate(editorToDecorate, msg.color, state);
-
-      // ★ ジャンプ後にWebviewへフォーカスコマンド送信
-      view.webview.postMessage({
-        command: 'focusQuery',
-        sectionId: msg.sectionId
-      });
+  // ★★ ★ この部分は削除 - MagicSearchController.search()で既に処理済み★★★
+  // 以下のファイルジャンプ処理はMagicSearchController.search()内の
+  // selectAndDecorate()で既に実行されているので不要
+  
+  // ★ 全エディタに他のセクションのハイライトも適用
+  const allStates = MagicSearchController.getAllSectionStates();
+  for (const [sectionId, sectionState] of allStates.entries()) {
+    if (sectionId !== msg.sectionId) {  // 現在のセクションは上で処理済み
+      const color = sectionState.color || '#ffff00';
+      MagicSearchController.applyHighlightToAllEditors(color, sectionState);
     }
   }
+
+  // ★ ジャンプ後にWebviewへフォーカスコマンド送信
+  view.webview.postMessage({
+    command: 'focusQuery',
+    sectionId: msg.sectionId
+  });
 
   view.webview.postMessage({
     command: 'showResults',

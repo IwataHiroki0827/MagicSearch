@@ -21,6 +21,14 @@ export function activate(context: vscode.ExtensionContext) {
 	vscode.window.onDidChangeActiveTextEditor(editor => {
 		if (!editor) return;
 
+		// ★ ファイル切り替え時の自動インデックス更新が抑制されている場合はスキップ
+		if (MagicSearchController.isSuppressAutoIndexUpdate()) {
+			console.log('[extension.ts] Auto index update suppressed');
+			// ハイライトのみ適用してインデックスは変更しない
+			MagicSearchController.applyExistingHighlights(editor);
+			return;
+		}
+
 		// 既存のハイライトを新しいエディタに適用
 		MagicSearchController.applyExistingHighlights(editor);
 
