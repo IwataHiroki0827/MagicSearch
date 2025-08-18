@@ -35,7 +35,9 @@ export class MagicSearchController {
     replacedIndex?: number,
     replacedPosition?: { line: number, character: number },
     replacedFileName?: string,
-    originalTotalMatches?: number
+    originalTotalMatches?: number,
+    includePattern?: string,
+    excludePattern?: string
   ) {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !query?.trim()) return;
@@ -53,7 +55,7 @@ export class MagicSearchController {
       });
     }
 
-    const matches = await this.getMatchPositions(query, caseSensitive, word, regex, baseOffset, searchText, rangeMode);
+    const matches = await this.getMatchPositions(query, caseSensitive, word, regex, baseOffset, searchText, rangeMode, includePattern, excludePattern);
     const state = this.sectionStates.get(sectionId)!;
     state.matchPositions = matches ?? [];
 
@@ -128,7 +130,9 @@ export class MagicSearchController {
     regex?: boolean,
     baseOffset: number = 0,
     searchText?: string,
-    rangeMode?: boolean
+    rangeMode?: boolean,
+    includePattern?: string,
+    excludePattern?: string
   ): Promise<{ fileName: string, range: vscode.Range }[]> {
     const result: { fileName: string, range: vscode.Range }[] = [];
     let uris: vscode.Uri[] = [];
@@ -137,7 +141,19 @@ export class MagicSearchController {
     if (rangeMode && vscode.window.activeTextEditor) {
       uris = [vscode.window.activeTextEditor.document.uri];
     } else {
-      uris = await vscode.workspace.findFiles('**/*', '**/node_modules/**');
+      // バイナリファイルを除外してファイルを検索
+      const excludePatternDefault = '**/{node_modules,*.vsix,*.zip,*.exe,*.dll,*.png,*.jpg,*.jpeg,*.gif,*.bmp,*.ico,*.tiff,*.svg,*.pdf}/**';
+      uris = await vscode.workspace.findFiles('**/*', excludePatternDefault);
+      
+      // さらにフィルタリングでバイナリファイルを除外
+      const binaryExtensions = ['.vsix', '.zip', '.exe', '.dll', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.ico', '.tiff', '.svg', '.pdf', '.bin', '.dat'];
+      uris = uris.filter(uri => {
+        const fileName = uri.fsPath.toLowerCase();
+        return !binaryExtensions.some(ext => fileName.endsWith(ext));
+      });
+      
+      // ユーザー指定のフィルターを適用
+      uris = this.applyUserFilters(uris, includePattern, excludePattern);
     }
 
     let flags = 'g';
@@ -161,23 +177,35 @@ export class MagicSearchController {
     }
 
     for (const uri of uris) {
-      const doc = await vscode.workspace.openTextDocument(uri);
-      let text = doc.getText();
-      let offset = 0;
-      // 範囲検索時のsearchText/baseOffsetを使用
-      if (rangeMode && searchText && baseOffset >= 0 && doc === vscode.window.activeTextEditor?.document) {
-        text = searchText;
-        offset = baseOffset;
-      }
-      let match;
-      while ((match = re.exec(text))) {
-        if (match[0].length === 0) {
-          re.lastIndex++;
+      try {
+        // バイナリファイルやサポートされていないスキームをスキップ
+        if (uri.scheme !== 'file' && uri.scheme !== 'untitled') {
+          console.log('Skipping unsupported URI scheme:', uri.scheme, uri.toString());
           continue;
         }
-        const startPos = doc.positionAt(offset + match.index);
-        const endPos = doc.positionAt(offset + match.index + match[0].length);
-        result.push({ fileName: uri.fsPath, range: new vscode.Range(startPos, endPos) });
+        
+        const doc = await vscode.workspace.openTextDocument(uri);
+        let text = doc.getText();
+        let offset = 0;
+        // 範囲検索時のsearchText/baseOffsetを使用
+        if (rangeMode && searchText && baseOffset >= 0 && doc === vscode.window.activeTextEditor?.document) {
+          text = searchText;
+          offset = baseOffset;
+        }
+        let match;
+        while ((match = re.exec(text))) {
+          if (match[0].length === 0) {
+            re.lastIndex++;
+            continue;
+          }
+          const startPos = doc.positionAt(offset + match.index);
+          const endPos = doc.positionAt(offset + match.index + match[0].length);
+          result.push({ fileName: uri.fsPath, range: new vscode.Range(startPos, endPos) });
+        }
+      } catch (error) {
+        console.warn('Error processing file:', uri.toString(), error);
+        // エラーが発生したファイルはスキップして続行
+        continue;
       }
     }
     result.sort((a, b) => {
@@ -186,6 +214,65 @@ export class MagicSearchController {
       return a.range.start.character - b.range.start.character;
     });
     return result;
+  }
+
+  /**
+   * ユーザー指定のフィルターを適用
+   */
+  private static applyUserFilters(uris: vscode.Uri[], includePattern?: string, excludePattern?: string): vscode.Uri[] {
+    let filteredUris = uris;
+    
+    // Includeパターンを適用
+    if (includePattern && includePattern.trim()) {
+      const includePatterns = includePattern.split(',').map(p => p.trim()).filter(p => p);
+      if (includePatterns.length > 0) {
+        filteredUris = filteredUris.filter(uri => {
+          const fileName = uri.fsPath;
+          const baseName = fileName.split(/[\\\/]/).pop() || '';
+          return includePatterns.some(pattern => {
+            // シンプルなワイルドカードマッチング
+            if (pattern.includes('*')) {
+              const regexPattern = pattern.replace(/\*/g, '.*').replace(/\?/g, '.');
+              const regex = new RegExp(`^${regexPattern}$`, 'i');
+              return regex.test(baseName) || regex.test(fileName);
+            } else {
+              // 完全一致または部分一致
+              return baseName.toLowerCase().includes(pattern.toLowerCase()) ||
+                     fileName.toLowerCase().includes(pattern.toLowerCase());
+            }
+          });
+        });
+      }
+    }
+    
+    // Excludeパターンを適用
+    if (excludePattern && excludePattern.trim()) {
+      const excludePatterns = excludePattern.split(',').map(p => p.trim()).filter(p => p);
+      if (excludePatterns.length > 0) {
+        filteredUris = filteredUris.filter(uri => {
+          const fileName = uri.fsPath;
+          const baseName = fileName.split(/[\\\/]/).pop() || '';
+          return !excludePatterns.some(pattern => {
+            // シンプルなワイルドカードマッチング
+            if (pattern.includes('*')) {
+              const regexPattern = pattern.replace(/\*/g, '.*').replace(/\?/g, '.');
+              const regex = new RegExp(`^${regexPattern}$`, 'i');
+              return regex.test(baseName) || regex.test(fileName);
+            } else {
+              // 完全一致または部分一致
+              return baseName.toLowerCase().includes(pattern.toLowerCase()) ||
+                     fileName.toLowerCase().includes(pattern.toLowerCase());
+            }
+          });
+        });
+      }
+    }
+    
+    console.log(`Filtered ${uris.length} files to ${filteredUris.length} files`);
+    if (includePattern) console.log('Include pattern:', includePattern);
+    if (excludePattern) console.log('Exclude pattern:', excludePattern);
+    
+    return filteredUris;
   }
 
   /**

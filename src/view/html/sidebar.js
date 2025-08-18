@@ -61,12 +61,17 @@ function toggleRangeMode(btn) {
 
 // 検索実行
 function search(direction, btn) {
+  console.log('Search function called with direction:', direction);
   const sectionId = getSectionIdFromElem(btn);
+  console.log('Section ID:', sectionId);
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const state = getSectionState(sectionId);
   const text = section.querySelector('[data-role="query"]').value;
   const color = section.querySelector('[data-role="highlightColor"]').value;
-  vscode.postMessage({
+  const includePattern = section.querySelector('[data-role="includePattern"]').value;
+  const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
+  
+  const message = {
     command: 'search',
     sectionId,
     text,
@@ -77,8 +82,14 @@ function search(direction, btn) {
     regex: state.options.regex,
     rangeMode: state.rangeMode,
     rangeStart: state.rangeStart,
-    rangeEnd: state.rangeEnd
-  });
+    rangeEnd: state.rangeEnd,
+    includePattern: includePattern.trim(),
+    excludePattern: excludePattern.trim(),
+    isFilterChange: false // 通常の検索はfalse
+  };
+  
+  console.log('Sending message:', message);
+  vscode.postMessage(message);
 }
 
 // 置換後の適切な位置への再検索
@@ -87,6 +98,8 @@ function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replaced
   const state = getSectionState(sectionId);
   const text = section.querySelector('[data-role="query"]').value;
   const color = section.querySelector('[data-role="highlightColor"]').value;
+  const includePattern = section.querySelector('[data-role="includePattern"]').value;
+  const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
   
   vscode.postMessage({
     command: 'search',
@@ -100,6 +113,9 @@ function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replaced
     rangeMode: state.rangeMode,
     rangeStart: state.rangeStart,
     rangeEnd: state.rangeEnd,
+    includePattern: includePattern.trim(),
+    excludePattern: excludePattern.trim(),
+    isFilterChange: false, // 置換後の検索はfalse
     afterReplace: true,
     replacedIndex: replacedIndex,
     replacedPosition: replacedPosition,
@@ -248,6 +264,52 @@ function onHighlightColorChange(input) {
   search(undefined, input);
 }
 
+// フィルターパターンでEnterキーが押された時の処理
+function onFilterPatternKeyDown(event, input) {
+  if (event.key === 'Enter') {
+    const sectionId = getSectionIdFromElem(input);
+    // 検索テキストがある場合のみ再検索
+    const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+    const queryInput = section.querySelector('[data-role="query"]');
+    if (queryInput && queryInput.value.trim()) {
+      searchWithFilterFlag(undefined, input, true); // フィルター変更フラグをtrueに設定
+    }
+  }
+}
+
+// フィルター変更フラグ付きの検索関数
+function searchWithFilterFlag(direction, btn, isFilterChange = false) {
+  console.log('Search function called with direction:', direction, 'isFilterChange:', isFilterChange);
+  const sectionId = getSectionIdFromElem(btn);
+  console.log('Section ID:', sectionId);
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const state = getSectionState(sectionId);
+  const text = section.querySelector('[data-role="query"]').value;
+  const color = section.querySelector('[data-role="highlightColor"]').value;
+  const includePattern = section.querySelector('[data-role="includePattern"]').value;
+  const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
+  
+  const message = {
+    command: 'search',
+    sectionId,
+    text,
+    direction,
+    color,
+    caseSensitive: state.options.case,
+    word: state.options.word,
+    regex: state.options.regex,
+    rangeMode: state.rangeMode,
+    rangeStart: state.rangeStart,
+    rangeEnd: state.rangeEnd,
+    includePattern: includePattern.trim(),
+    excludePattern: excludePattern.trim(),
+    isFilterChange: isFilterChange
+  };
+  
+  console.log('Sending message:', message);
+  vscode.postMessage(message);
+}
+
 // 置換UIの表示/非表示切り替え
 function toggleReplaceBox(btn) {
   const sectionId = getSectionIdFromElem(btn);
@@ -386,6 +448,8 @@ function removeSection(btn) {
 
 // イベントバインド
 function bindSectionEvents(section) {
+  console.log('Binding events for section:', section.dataset.sectionId);
+  
   section.querySelectorAll('[data-role="query"]').forEach(input => {
     input.onkeydown = function(e) {
       onQueryKeyDown(e, this);
@@ -398,11 +462,13 @@ function bindSectionEvents(section) {
   });
   section.querySelectorAll('[data-role="searchDown"]').forEach(btn => {
     btn.onclick = function() {
+      console.log('Search down button clicked');
       search('down', this);
     };
   });
   section.querySelectorAll('[data-role="searchUp"]').forEach(btn => {
     btn.onclick = function() {
+      console.log('Search up button clicked');
       search('up', this);
     };
   });
@@ -446,6 +512,11 @@ function bindSectionEvents(section) {
       onHighlightColorChange(this);
     };
   });
+  section.querySelectorAll('[data-role="includePattern"], [data-role="excludePattern"]').forEach(input => {
+    input.onkeydown = function(e) {
+      onFilterPatternKeyDown(e, this);
+    };
+  });
   section.querySelectorAll('.remove-section-btn').forEach(btn => {
     btn.onclick = function() {
       removeSection(this);
@@ -460,10 +531,12 @@ function bindSectionEvents(section) {
 
 // 初期表示時
 document.addEventListener('DOMContentLoaded', () => {
+  console.log('DOM Content Loaded - Initializing MagicSearch');
   // VSCodeのCtrl+Fハイライト色を取得
   let rawColor = getComputedStyle(document.documentElement)
     .getPropertyValue('--vscode-editor-findMatchHighlightBackground');
   let defaultColor = toColorInputValue(rawColor);
+  console.log('Default color:', defaultColor);
 
   document.querySelectorAll('.section-frame').forEach(section => {
     section.querySelectorAll('input[type="color"]').forEach(input => {
@@ -471,15 +544,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     bindSectionEvents(section);
   });
-  document.querySelector('.add-section-btn').onclick = addSection;
+  
+  const addBtn = document.querySelector('.add-section-btn');
+  if (addBtn) {
+    addBtn.onclick = addSection;
+    console.log('Add section button initialized');
+  } else {
+    console.error('Add section button not found!');
+  }
+  
+  console.log('Initialization complete');
 });
 
 // グローバル公開
 window.search = search;
+window.searchWithFilterFlag = searchWithFilterFlag;
 window.searchAfterReplace = searchAfterReplace;
 window.toggleOption = toggleOption;
 window.toggleRangeMode = toggleRangeMode;
 window.onHighlightColorChange = onHighlightColorChange;
+window.onFilterPatternKeyDown = onFilterPatternKeyDown;
 window.toggleReplaceBox = toggleReplaceBox;
 window.replaceOne = replaceOne;
 window.replaceAll = replaceAll;

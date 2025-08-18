@@ -40,6 +40,14 @@
             <button class="ms-btn" data-role="wordBtn">[ab]</button>
             <button class="ms-btn" data-role="regexBtn">.*</button>
           </div>
+          <div style="display: flex; align-items: center; gap: 4px; margin-top: 4px;">
+            <label style="margin:0; font-size: 0.9em; line-height: 2em; height: 2em; display: flex; align-items: center; min-width: 60px;">include:</label>
+            <input type="text" placeholder="*.ts,*.js (Press Enter to apply)" class="ms-input" data-role="includePattern" style="flex: 1;" />
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px; margin-top: 2px;">
+            <label style="margin:0; font-size: 0.9em; line-height: 2em; height: 2em; display: flex; align-items: center; min-width: 60px;">exclude:</label>
+            <input type="text" placeholder="node_modules,*.min.js (Press Enter to apply)" class="ms-input" data-role="excludePattern" style="flex: 1;" />
+          </div>
         </div>
         <div class="result-frame">
           <div class="result-header" style="cursor:pointer;user-select:none;" data-role="resultHeader">

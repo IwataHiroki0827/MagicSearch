@@ -7,7 +7,50 @@ import { MagicSearchController } from '../../controller/MagicSearchController';
  */
 export async function handleSearch(view: vscode.WebviewView, msg: any) {
   const editor = vscode.window.activeTextEditor;
-  if (!editor) return;
+  if (!editor) {
+    console.log('No active text editor');
+    return;
+  }
+  
+  // ファイルがテキストファイルかどうかをチェック
+  const document = editor.document;
+  if (!document) {
+    console.log('No document in active editor');
+    return;
+  }
+  
+  // バイナリファイルやサポートされていないファイルタイプを除外
+  const uri = document.uri;
+  if (uri.scheme !== 'file' && uri.scheme !== 'untitled') {
+    console.log('Unsupported file scheme:', uri.scheme);
+    view.webview.postMessage({
+      command: 'showResults',
+      sectionId: msg.sectionId,
+      matches: [],
+      currentIndex: 0,
+      lines: [],
+      error: 'サポートされていないファイルタイプです'
+    });
+    return;
+  }
+  
+  // 画像、バイナリファイルなどを除外
+  const fileName = uri.fsPath.toLowerCase();
+  const binaryExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.ico', '.tiff', '.svg', '.pdf', '.zip', '.exe', '.dll', '.vsix'];
+  if (binaryExtensions.some(ext => fileName.endsWith(ext))) {
+    console.log('Binary file detected:', fileName);
+    view.webview.postMessage({
+      command: 'showResults',
+      sectionId: msg.sectionId,
+      matches: [],
+      currentIndex: 0,
+      lines: [],
+      error: 'バイナリファイルでは検索できません'
+    });
+    return;
+  }
+  
+  console.log('Searching in file:', fileName);
 
   // 検索ワードが空の場合はリストをリセット
   if (!msg.text || msg.text.trim() === '') {
@@ -22,13 +65,28 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     return;
   }
 
-  let text = editor.document.getText();
+  let text: string;
   let baseOffset = 0;
-  if (msg.rangeMode && msg.rangeStart != null && msg.rangeEnd != null) {
-    const start = editor.document.positionAt(msg.rangeStart);
-    const end = editor.document.positionAt(msg.rangeEnd);
-    text = editor.document.getText(new vscode.Range(start, end));
-    baseOffset = msg.rangeStart;
+  
+  try {
+    text = document.getText();
+    if (msg.rangeMode && msg.rangeStart != null && msg.rangeEnd != null) {
+      const start = document.positionAt(msg.rangeStart);
+      const end = document.positionAt(msg.rangeEnd);
+      text = document.getText(new vscode.Range(start, end));
+      baseOffset = msg.rangeStart;
+    }
+  } catch (error) {
+    console.error('Error reading document text:', error);
+    view.webview.postMessage({
+      command: 'showResults',
+      sectionId: msg.sectionId,
+      matches: [],
+      currentIndex: 0,
+      lines: [],
+      error: 'ファイルの読み込みに失敗しました'
+    });
+    return;
   }
 
   await MagicSearchController.search(
@@ -46,7 +104,9 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     msg.replacedIndex,
     msg.replacedPosition,
     msg.replacedFileName,
-    msg.originalTotalMatches
+    msg.originalTotalMatches,
+    msg.includePattern,
+    msg.excludePattern
   );
 
   const state = MagicSearchController.getSectionState(msg.sectionId);
@@ -106,11 +166,13 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     }
   }
 
-  // Webviewへフォーカスコマンド送信
-  view.webview.postMessage({
-    command: 'focusQuery',
-    sectionId: msg.sectionId
-  });
+  // Webviewへフォーカスコマンド送信（フィルターパターン変更の場合は送信しない）
+  if (!msg.isFilterChange) {
+    view.webview.postMessage({
+      command: 'focusQuery',
+      sectionId: msg.sectionId
+    });
+  }
 
   view.webview.postMessage({
     command: 'showResults',
