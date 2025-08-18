@@ -1,71 +1,159 @@
-# magicsearch README
+# MagicSearch
 
-This is the README for your extension "magicsearch". After writing up a brief description, we recommend including the following sections.
+**Enhanced multi-search and highlight tool for Visual Studio Code**
 
-## Features
+MagicSearchは、VSCodeの標準検索機能（Ctrl+F）を拡張し、複数の検索文字列を同時に実行・ハイライト表示できるパワフルな検索ツールです。
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
+## ✨ Features
 
-For example if there is an image subfolder under your extension project workspace:
+### 🔍 Multi-Search Capability
+- **複数セクション**: 複数の検索条件を同時に管理
+- **独立したハイライト**: 各検索条件ごとに異なる色でハイライト表示
+- **リアルタイム検索**: 入力と同時にファイル全体を検索
 
-\!\[feature X\]\(images/feature-x.png\)
+### 🎨 Advanced Highlighting
+- **カスタム色設定**: 各検索条件に任意の色を指定可能
+- **全ファイル対応**: 開いているすべてのファイルでハイライト表示
+- **ライブ更新**: ファイル切り替え時に自動でハイライトを適用
 
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+### 🔧 Powerful Search Options
+- **大文字小文字区別**: Case sensitive search
+- **単語境界**: Whole word matching
+- **正規表現**: Regular expression support
+- **範囲検索**: Selected text search mode
 
-## Requirements
+### 🔄 Replace Functionality
+- **一件置換**: 現在フォーカスの単語を置換
+- **全件置換**: 検索結果をすべて一括置換
+- **ファイル横断**: 複数ファイルでの一括置換対応
 
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+### 📍 Smart Navigation
+- **検索結果リスト**: ファイル別グループ化された結果表示
+- **ワンクリックジャンプ**: 検索結果をクリックして該当箇所に移動
+- **キーボードナビゲーション**: ↑↓ボタンで前後の検索結果に移動
 
-## Extension Settings
+## 🚀 Getting Started
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
+### Installation
+1. VSCodeの拡張機能マーケットプレースで「MagicSearch」を検索
+2. インストールをクリック
+3. VSCodeを再起動（必要に応じて）
 
-For example:
+### Usage
 
-This extension contributes the following settings:
+#### Basic Search
+1. **サイドバー**のMagicSearchアイコンをクリック
+2. **検索ボックス**に検索したい文字列を入力
+3. **Enter**キーまたは**↓ボタン**で検索実行
+4. 検索結果が**自動でハイライト**表示されます
 
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
+#### Multi-Search
+1. **＋ボタン**をクリックして新しい検索セクションを追加
+2. 各セクションで**異なる検索条件**を設定
+3. **異なる色**でそれぞれがハイライト表示されます
 
-## Known Issues
+#### Replace Operations
+1. **⮟ボタン**をクリックして置換UIを表示
+2. **置換テキスト**を入力
+3. **一件置換**: 現在の検索結果のみを置換
+4. **全件置換**: すべての検索結果を一括置換
 
-Calling out known issues can help limit users opening duplicate issues against your extension.
+## ⌨️ Keyboard Shortcuts
 
-## Release Notes
+- **Enter**: 次の検索結果へ移動
+- **Shift + Enter**: 前の検索結果へ移動
+- **置換ボックスでEnter**: 一件置換を実行
 
-Users appreciate release notes as you update your extension.
+## 🔧 Search Options
 
-### 1.0.0
+| ボタン | 機能 | 説明 |
+|--------|------|------|
+| **Aa** | Case Sensitive | 大文字小文字を区別 |
+| **[ab]** | Whole Word | 単語境界での完全一致 |
+| **.*** | Regular Expression | 正規表現での検索 |
+| **⫸** | Range Search | 選択範囲内での検索 |
 
-Initial release of ...
+## 📊 Search Results Display
 
-### 1.0.1
+### File-grouped Results
+- 検索結果は**ファイル別**にグループ化されて表示
+- 各結果には**行番号**と**該当行の内容**を表示
+- **現在フォーカス中**の結果は太字でハイライト
 
-Fixed issue #.
+### Result Navigation
+- 検索結果をクリックして該当箇所にジャンプ
+- ファイルが異なる場合は自動でファイルを開いて移動
+- 検索後は自動で検索ボックスにフォーカスが戻る
 
-### 1.1.0
+## 🎯 Use Cases
 
-Added features X, Y, and Z.
+### コードレビュー時
+- 複数の関数名やクラス名を同時に検索
+- 異なる色で各要素をハイライト表示
+
+### リファクタリング作業
+- 変更対象の変数名や関数名を検索
+- 一括置換で効率的な名前変更
+
+### ドキュメント分析
+- キーワードを複数設定して関連箇所を可視化
+- マークダウンファイルでの章立て確認
+
+### デバッグ作業
+- エラーメッセージやログレベルを同時検索
+- 問題箇所の特定を効率化
+
+## 🔧 Configuration
+
+現在のバージョンでは設定はUIから直接変更できます。将来のバージョンでは以下の設定項目を予定しています：
+
+```json
+{
+  "magicsearch.defaultHighlightColor": "#ffff00",
+  "magicsearch.maxSearchResults": 1000,
+  "magicsearch.autoSaveSearchHistory": true
+}
+```
+
+## 📝 Known Issues
+
+- 非常に大きなファイル（10MB以上）での検索時に性能が低下する場合があります
+- バイナリファイルは検索対象外です
+- 正規表現で複雑なパターンを使用する際は結果表示に時間がかかる場合があります
+
+## 🚀 Release Notes
+
+### 1.0.0 (Initial Release)
+- ✅ マルチ検索・ハイライト機能
+- ✅ ファイル横断検索・置換
+- ✅ カスタマイズ可能なハイライト色
+- ✅ 正規表現・大文字小文字区別・単語境界オプション
+- ✅ 範囲検索モード
+- ✅ セクション追加・削除機能
+
+### Planned Features
+- 🔄 検索履歴の保存・復元
+- 🔄 キーボードショートカットのカスタマイズ
+- 🔄 検索結果のエクスポート機能
+- 🔄 除外ファイル・フォルダ設定
+
+## 🤝 Contributing
+
+MagicSearchの改善にご協力いただける場合は、以下の方法でお気軽にご参加ください：
+
+- **Issue報告**: バグや改善提案をGitHubでお知らせください
+- **機能提案**: 新機能のアイデアをお聞かせください
+- **Pull Request**: コードの改善や新機能の実装
+
+## 📄 License
+
+このプロジェクトはMITライセンスの下で公開されています。
+
+## 🔗 Links
+
+- **GitHub Repository**: [magicsearch](https://github.com/username/magicsearch)
+- **VS Code Marketplace**: [MagicSearch Extension](https://marketplace.visualstudio.com/items?itemName=publisher.magicsearch)
 
 ---
 
-## Following extension guidelines
-
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
-
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
+**MagicSearchで、より効率的なコーディング体験を！** 🎉
