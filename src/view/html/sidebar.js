@@ -4,6 +4,9 @@ const vscode = acquireVsCodeApi();
 // セクションごとの状態管理
 const sectionStates = new Map();
 
+// ファイルごとの表示状態管理
+const fileVisibilityStates = new Map();
+
 // セクションID生成用
 let sectionIdSeq = 1;
 
@@ -57,6 +60,13 @@ function toggleRangeMode(btn) {
     state.rangeStart = null;
     state.rangeEnd = null;
   }
+}
+
+function toggleResultList(header) {
+  const sectionId = getSectionIdFromElem(header);
+  const state = getSectionState(sectionId);
+  state.resultOpen = !state.resultOpen;
+  updateResultView(sectionId);
 }
 
 // 検索実行
@@ -173,11 +183,27 @@ window.addEventListener('message', event => {
   }
 });
 
-function toggleResultList(header) {
-  const sectionId = getSectionIdFromElem(header);
-  const state = getSectionState(sectionId);
-  state.resultOpen = !state.resultOpen;
-  updateResultView(sectionId);
+// ファイルブロックの表示/非表示を切り替え
+function toggleFileVisibility(sectionId, fileName, headerElement) {
+  const key = `${sectionId}-${fileName}`;
+  const currentState = fileVisibilityStates.get(key) ?? true; // デフォルトは表示
+  const newState = !currentState;
+  fileVisibilityStates.set(key, newState);
+  
+  // 同じファイルブロック内のマッチアイテムを取得
+  const fileBlock = headerElement.closest('.result-file-block');
+  const matchItems = fileBlock.querySelectorAll('.result-item');
+  
+  // 表示/非表示を切り替え
+  matchItems.forEach(item => {
+    item.style.display = newState ? 'block' : 'none';
+  });
+  
+  // アイコンを更新
+  const icon = headerElement.querySelector('.file-toggle-icon');
+  if (icon) {
+    icon.textContent = newState ? '▼' : '▶'; // ▼ = 下向き、▶ = 右向き
+  }
 }
 
 // 検索結果リスト・件数表示の更新
@@ -223,13 +249,53 @@ function updateResultView(sectionId) {
       const fileBlock = document.createElement('div');
       fileBlock.className = 'result-file-block';
       fileBlock.style.margin = '8px 0 4px 0';
-      fileBlock.innerHTML = `<div style="color:#888;font-size:0.95em;font-weight:bold;margin-bottom:2px;">${fileName}</div>`;
+      
+      // ファイル名ヘッダー（クリック可能）
+      const fileHeader = document.createElement('div');
+      fileHeader.className = 'file-header';
+      fileHeader.style.cssText = `
+        color: #888;
+        font-size: 0.95em;
+        font-weight: bold;
+        margin-bottom: 2px;
+        cursor: pointer;
+        user-select: none;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      `;
+      
+      // 表示状態を取得
+      const visibilityKey = `${sectionId}-${fileName}`;
+      const isVisible = fileVisibilityStates.get(visibilityKey) ?? true;
+      
+      const toggleIcon = document.createElement('span');
+      toggleIcon.className = 'file-toggle-icon';
+      toggleIcon.textContent = isVisible ? '▼' : '▶';
+      toggleIcon.style.fontSize = '0.8em';
+      
+      const fileNameSpan = document.createElement('span');
+      fileNameSpan.textContent = fileName;
+      
+      fileHeader.appendChild(toggleIcon);
+      fileHeader.appendChild(fileNameSpan);
+      
+      // クリックイベントを追加
+      fileHeader.onclick = () => toggleFileVisibility(sectionId, fileName, fileHeader);
+      
+      fileBlock.appendChild(fileHeader);
 
       // 各マッチ行
       fileGroups[fileName].forEach(m => {
         const div = document.createElement('div');
         div.className = 'result-item' + (m.matchIndex === currentIndex ? ' active' : '');
         div.style.marginLeft = '1em';
+        
+        // 表示状態を反映
+        const visibilityKey = `${sectionId}-${fileName}`;
+        const isVisible = fileVisibilityStates.get(visibilityKey) ?? true;
+        div.style.display = isVisible ? 'block' : 'none';
+        
         div.innerHTML = `
           <span>${lines[m.matchIndex]}</span>
           <span style="float:right; color:#888; font-size:0.9em;">${m.line + 1}行目</span>
@@ -571,3 +637,5 @@ window.onQueryKeyDown = onQueryKeyDown;
 window.onReplaceKeyDown = onReplaceKeyDown;
 window.addSection = addSection;
 window.removeSection = removeSection;
+window.toggleFileVisibility = toggleFileVisibility;
+window.toggleResultList = toggleResultList;
