@@ -37,7 +37,8 @@ export class MagicSearchController {
     replacedFileName?: string,
     originalTotalMatches?: number,
     includePattern?: string,
-    excludePattern?: string
+    excludePattern?: string,
+    tabsOnlyMode?: boolean
   ) {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !query?.trim()) return;
@@ -55,7 +56,7 @@ export class MagicSearchController {
       });
     }
 
-    const matches = await this.getMatchPositions(query, caseSensitive, word, regex, baseOffset, searchText, rangeMode, includePattern, excludePattern);
+    const matches = await this.getMatchPositions(query, caseSensitive, word, regex, baseOffset, searchText, rangeMode, includePattern, excludePattern, tabsOnlyMode);
     const state = this.sectionStates.get(sectionId)!;
     state.matchPositions = matches ?? [];
 
@@ -132,15 +133,24 @@ export class MagicSearchController {
     searchText?: string,
     rangeMode?: boolean,
     includePattern?: string,
-    excludePattern?: string
+    excludePattern?: string,
+    tabsOnlyMode?: boolean
   ): Promise<{ fileName: string, range: vscode.Range }[]> {
     const result: { fileName: string, range: vscode.Range }[] = [];
     let uris: vscode.Uri[] = [];
 
-    // 範囲検索モードならアクティブファイルのみ、それ以外は全ファイル
+    // 範囲検索モードならアクティブファイルのみ、それ以外はタブモードに応じて処理
     if (rangeMode && vscode.window.activeTextEditor) {
       uris = [vscode.window.activeTextEditor.document.uri];
+    } else if (tabsOnlyMode) {
+      // タブ表示ファイルのみモード：現在開いているエディタのファイルのみを対象
+      uris = vscode.window.visibleTextEditors.map(editor => editor.document.uri);
+      // 重複を除去
+      const uniqueUris = new Map();
+      uris.forEach(uri => uniqueUris.set(uri.toString(), uri));
+      uris = Array.from(uniqueUris.values());
     } else {
+      // プロジェクト全体モード：全ファイルを対象（従来の処理）
       // バイナリファイルを除外してファイルを検索
       const excludePatternDefault = '**/{node_modules,*.vsix,*.zip,*.exe,*.dll,*.png,*.jpg,*.jpeg,*.gif,*.bmp,*.ico,*.tiff,*.svg,*.pdf}/**';
       uris = await vscode.workspace.findFiles('**/*', excludePatternDefault);

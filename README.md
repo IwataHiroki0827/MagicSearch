@@ -21,6 +21,7 @@ MagicSearchは、VSCodeの標準検索機能（Ctrl+F）を拡張し、複数の
 - **単語境界**: Whole word matching
 - **正規表現**: Regular expression support
 - **範囲検索**: Selected text search mode
+- **スコープ切り替え**: タブ表示ファイルのみ / プロジェクト全体の選択
 - **ファイルフィルタリング**: Include/Excludeパターンでファイルを絞り込み
 
 ### 🔄 Replace Functionality
@@ -85,6 +86,8 @@ MagicSearchは、VSCodeの標準検索機能（Ctrl+F）を拡張し、複数の
 | **[ab]** | Whole Word | 単語境界での完全一致 |
 | **.*** | Regular Expression | 正規表現での検索 |
 | **⫸** | Range Search | 選択範囲内での検索 |
+| **📄** | Tabs Only Mode | タブ表示ファイルのみで検索（デフォルト）|
+| **🌐** | Project Mode | プロジェクト全体で検索 |
 
 ## 📁 File Filtering
 
@@ -123,6 +126,11 @@ MagicSearchは、VSCodeの標準検索機能（Ctrl+F）を拡張し、複数の
 - 検索後は自動で検索ボックスにフォーカスが戻る
 
 ## 🎯 Use Cases
+
+### パフォーマンス最適化
+- **タブ表示ファイルのみ**: 📄ボタン（デフォルト）で高速検索
+- **プロジェクト全体**: 🌐ボタンで必要時に切り替え
+- **フィルタリング**: `include/exclude`パターンで結果を絞り込み
 
 ### コードレビュー時
 - 複数の関数名やクラス名を同時に検索

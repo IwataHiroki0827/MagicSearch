@@ -28,7 +28,8 @@ function getSectionState(sectionId) {
       rangeMode: false,
       rangeStart: null,
       rangeEnd: null,
-      color: '#ffff00'
+      color: '#ffff00',
+      tabsOnlyMode: true  // デフォルトはタブ表示ファイルのみ
     });
   }
   return sectionStates.get(sectionId);
@@ -59,6 +60,33 @@ function toggleRangeMode(btn) {
   } else {
     state.rangeStart = null;
     state.rangeEnd = null;
+  }
+}
+
+// 検索スコープモードのON/OFF（タブ表示ファイルのみ / プロジェクト全体）
+function toggleScopeMode(btn) {
+  const sectionId = getSectionIdFromElem(btn);
+  const state = getSectionState(sectionId);
+  state.tabsOnlyMode = !state.tabsOnlyMode;
+  
+  // ボタンの表示状態を変更
+  if (state.tabsOnlyMode) {
+    btn.textContent = '📄'; // タブ表示ファイルのみ
+    btn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+    btn.style.background = 'var(--vscode-button-background, #007acc22)';
+    btn.style.color = 'var(--vscode-button-foreground, #fff)';
+  } else {
+    btn.textContent = '🌐'; // プロジェクト全体
+    btn.title = '検索対象: プロジェクト全体 (クリックでタブ表示ファイルのみに切り替え)';
+    btn.style.background = '';
+    btn.style.color = '';
+  }
+
+  // 既に検索テキストが入力されている場合は再検索を実行
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const queryInput = section.querySelector('[data-role="query"]');
+  if (queryInput && queryInput.value.trim()) {
+    search(undefined, btn);
   }
 }
 
@@ -95,7 +123,8 @@ function search(direction, btn) {
     rangeEnd: state.rangeEnd,
     includePattern: includePattern.trim(),
     excludePattern: excludePattern.trim(),
-    isFilterChange: false // 通常の検索はfalse
+    isFilterChange: false, // 通常の検索はfalse
+    tabsOnlyMode: state.tabsOnlyMode // タブ表示ファイルのみモード
   };
   
   console.log('Sending message:', message);
@@ -126,6 +155,7 @@ function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replaced
     includePattern: includePattern.trim(),
     excludePattern: excludePattern.trim(),
     isFilterChange: false, // 置換後の検索はfalse
+    tabsOnlyMode: state.tabsOnlyMode, // タブ表示ファイルのみモード
     afterReplace: true,
     replacedIndex: replacedIndex,
     replacedPosition: replacedPosition,
@@ -369,7 +399,8 @@ function searchWithFilterFlag(direction, btn, isFilterChange = false) {
     rangeEnd: state.rangeEnd,
     includePattern: includePattern.trim(),
     excludePattern: excludePattern.trim(),
-    isFilterChange: isFilterChange
+    isFilterChange: isFilterChange,
+    tabsOnlyMode: state.tabsOnlyMode // タブ表示ファイルのみモード
   };
   
   console.log('Sending message:', message);
@@ -482,6 +513,14 @@ function addSection() {
   const replaceBox = clone.querySelector('[data-role="replaceBox"]');
   if (replaceBox) replaceBox.style.display = 'none';
 
+  // スコープボタンの初期状態を設定（新しいセクション）
+  clone.querySelectorAll('[data-role="scopeBtn"]').forEach(btn => {
+    btn.textContent = '📄'; // デフォルトはタブ表示ファイルのみ
+    btn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+    btn.style.background = 'var(--vscode-button-background, #007acc22)';
+    btn.style.color = 'var(--vscode-button-foreground, #fff)';
+  });
+
   bindSectionEvents(clone);
 
   const addBtnWrapper = sections.querySelector('.add-section-btn-wrapper');
@@ -558,6 +597,11 @@ function bindSectionEvents(section) {
       toggleRangeMode(this);
     };
   });
+  section.querySelectorAll('[data-role="scopeBtn"]').forEach(btn => {
+    btn.onclick = function() {
+      toggleScopeMode(this);
+    };
+  });
   section.querySelectorAll('[data-role="replaceToggleBtn"]').forEach(btn => {
     btn.onclick = function() {
       toggleReplaceBox(this);
@@ -608,6 +652,13 @@ document.addEventListener('DOMContentLoaded', () => {
     section.querySelectorAll('input[type="color"]').forEach(input => {
       input.value = defaultColor;
     });
+    // スコープボタンの初期状態を設定
+    section.querySelectorAll('[data-role="scopeBtn"]').forEach(btn => {
+      btn.textContent = '📄'; // デフォルトはタブ表示ファイルのみ
+      btn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+      btn.style.background = 'var(--vscode-button-background, #007acc22)';
+      btn.style.color = 'var(--vscode-button-foreground, #fff)';
+    });
     bindSectionEvents(section);
   });
   
@@ -628,6 +679,7 @@ window.searchWithFilterFlag = searchWithFilterFlag;
 window.searchAfterReplace = searchAfterReplace;
 window.toggleOption = toggleOption;
 window.toggleRangeMode = toggleRangeMode;
+window.toggleScopeMode = toggleScopeMode;
 window.onHighlightColorChange = onHighlightColorChange;
 window.onFilterPatternKeyDown = onFilterPatternKeyDown;
 window.toggleReplaceBox = toggleReplaceBox;

@@ -106,7 +106,8 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     msg.replacedFileName,
     msg.originalTotalMatches,
     msg.includePattern,
-    msg.excludePattern
+    msg.excludePattern,
+    msg.tabsOnlyMode
   );
 
   const state = MagicSearchController.getSectionState(msg.sectionId);
