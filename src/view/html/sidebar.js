@@ -532,11 +532,7 @@ function removeSection(btn) {
   const section = btn.closest('.section-frame');
   const sections = document.getElementById('sections');
   const sectionId = section.dataset.sectionId;
-
-  // .section-frameの数が1つだけなら削除不可
-  if (sections.querySelectorAll('.section-frame').length <= 1) {
-    return;
-  }
+  const sectionFrames = sections.querySelectorAll('.section-frame');
 
   // 1. VSCodeエディタ上のハイライトを解除
   vscode.postMessage({
@@ -547,8 +543,56 @@ function removeSection(btn) {
   // 2. 状態を削除
   sectionStates.delete(sectionId);
 
-  // 3. DOMから削除
-  section.remove();
+  // 3. セクションが1つだけの場合は、削除後に新しい空のセクションを作成
+  if (sectionFrames.length <= 1) {
+    // 現在のセクションをクリア（削除の代わり）
+    const queryInput = section.querySelector('[data-role="query"]');
+    const replaceInput = section.querySelector('[data-role="replaceText"]');
+    const includeInput = section.querySelector('[data-role="includePattern"]');
+    const excludeInput = section.querySelector('[data-role="excludePattern"]');
+    
+    if (queryInput) queryInput.value = '';
+    if (replaceInput) replaceInput.value = '';
+    if (includeInput) includeInput.value = '';
+    if (excludeInput) excludeInput.value = '';
+    
+    // 検索結果表示もクリア
+    const resultList = section.querySelector('[data-role="resultList"]');
+    const resultStatus = section.querySelector('[data-role="resultStatus"]');
+    const focusLine = section.querySelector('[data-role="focusLine"]');
+    
+    if (resultList) resultList.innerHTML = '';
+    if (resultStatus) resultStatus.textContent = '0件/0件';
+    if (focusLine) focusLine.textContent = '';
+    
+    // 置換ボックスを閉じる
+    const replaceBox = section.querySelector('[data-role="replaceBox"]');
+    const replaceToggleBtn = section.querySelector('[data-role="replaceToggleBtn"]');
+    if (replaceBox) replaceBox.style.display = 'none';
+    if (replaceToggleBtn) replaceToggleBtn.textContent = '⮟';
+    
+    // オプションボタンをリセット
+    section.querySelectorAll('[data-role="caseBtn"], [data-role="wordBtn"], [data-role="regexBtn"], [data-role="rangeBtn"]').forEach(optBtn => {
+      optBtn.style.background = '';
+      optBtn.style.color = '';
+    });
+    
+    // スコープボタンをデフォルトに戻す
+    section.querySelectorAll('[data-role="scopeBtn"]').forEach(scopeBtn => {
+      scopeBtn.textContent = '📄';
+      scopeBtn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+      scopeBtn.style.background = 'var(--vscode-button-background, #007acc22)';
+      scopeBtn.style.color = 'var(--vscode-button-foreground, #fff)';
+    });
+    
+    // 新しい状態で初期化
+    const newSectionId = section.dataset.sectionId;
+    sectionStates.delete(newSectionId); // 古い状態を削除
+    getSectionState(newSectionId); // 新しい状態を初期化
+  } else {
+    // 4. セクションが複数ある場合は通常通り削除
+    section.remove();
+  }
 }
 
 // イベントバインド
