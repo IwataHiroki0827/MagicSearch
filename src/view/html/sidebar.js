@@ -10,6 +10,195 @@ const fileVisibilityStates = new Map();
 // セクションID生成用
 let sectionIdSeq = 1;
 
+// 状態保存機能
+function saveState() {
+  const sectionsArray = [];
+  
+  // 現在のセクション情報をDOMから収集
+  document.querySelectorAll('.section-frame').forEach(section => {
+    const sectionId = section.dataset.sectionId;
+    const state = getSectionState(sectionId);
+    
+    // DOM から現在の入力値を取得
+    const queryInput = section.querySelector('[data-role="query"]');
+    const replaceInput = section.querySelector('[data-role="replaceText"]');
+    const colorInput = section.querySelector('[data-role="highlightColor"]');
+    const includeInput = section.querySelector('[data-role="includePattern"]');
+    const excludeInput = section.querySelector('[data-role="excludePattern"]');
+    const replaceBox = section.querySelector('[data-role="replaceBox"]');
+    
+    sectionsArray.push({
+      id: sectionId,
+      query: queryInput ? queryInput.value : '',
+      replaceText: replaceInput ? replaceInput.value : '',
+      color: colorInput ? colorInput.value : '#ffff00',
+      includePattern: includeInput ? includeInput.value : '',
+      excludePattern: excludeInput ? excludeInput.value : '',
+      options: state.options,
+      tabsOnlyMode: state.tabsOnlyMode,
+      rangeMode: state.rangeMode,
+      resultOpen: state.resultOpen,
+      replaceBoxOpen: replaceBox ? (replaceBox.style.display !== 'none') : false
+    });
+  });
+  
+  const stateToSave = {
+    sections: sectionsArray,
+    fileVisibilityStates: Array.from(fileVisibilityStates.entries()),
+    sectionIdSeq: sectionIdSeq,
+    timestamp: Date.now()
+  };
+  
+  // VSCodeの状態保存APIを使用
+  vscode.setState(stateToSave);
+  console.log('State saved:', stateToSave);
+}
+
+// 状態復元機能
+function restoreState() {
+  const savedState = vscode.getState();
+  if (!savedState || !savedState.sections) {
+    console.log('No saved state found, using default');
+    return false;
+  }
+  
+  console.log('Restoring state:', savedState);
+  
+  try {
+    // セクションID生成用の値を復元
+    sectionIdSeq = savedState.sectionIdSeq || 1;
+    
+    // ファイル表示状態を復元
+    if (savedState.fileVisibilityStates) {
+      fileVisibilityStates.clear();
+      savedState.fileVisibilityStates.forEach(([key, value]) => {
+        fileVisibilityStates.set(key, value);
+      });
+    }
+    
+    // 既存のセクションをクリア（最初の1つは残す）
+    const existingSections = document.querySelectorAll('.section-frame');
+    for (let i = 1; i < existingSections.length; i++) {
+      existingSections[i].remove();
+    }
+    
+    // セクションを復元
+    const sectionsContainer = document.getElementById('sections');
+    const addBtnWrapper = sectionsContainer.querySelector('.add-section-btn-wrapper');
+    const firstSection = sectionsContainer.querySelector('.section-frame');
+    
+    savedState.sections.forEach((sectionData, index) => {
+      let section;
+      
+      if (index === 0 && firstSection) {
+        // 最初のセクションは既存のものを使用
+        section = firstSection;
+        section.dataset.sectionId = sectionData.id;
+      } else {
+        // 新しいセクションを作成
+        section = firstSection.cloneNode(true);
+        section.dataset.sectionId = sectionData.id;
+        sectionsContainer.insertBefore(section, addBtnWrapper);
+        bindSectionEvents(section);
+      }
+      
+      // セクションの状態を復元
+      restoreSectionState(section, sectionData);
+    });
+    
+    return true;
+  } catch (error) {
+    console.error('Failed to restore state:', error);
+    return false;
+  }
+}
+
+// 個別セクションの状態復元
+function restoreSectionState(section, sectionData) {
+  const sectionId = sectionData.id;
+  
+  // 入力フィールドの復元
+  const queryInput = section.querySelector('[data-role="query"]');
+  const replaceInput = section.querySelector('[data-role="replaceText"]');
+  const colorInput = section.querySelector('[data-role="highlightColor"]');
+  const includeInput = section.querySelector('[data-role="includePattern"]');
+  const excludeInput = section.querySelector('[data-role="excludePattern"]');
+  
+  if (queryInput) queryInput.value = sectionData.query || '';
+  if (replaceInput) replaceInput.value = sectionData.replaceText || '';
+  if (colorInput) colorInput.value = sectionData.color || '#ffff00';
+  if (includeInput) includeInput.value = sectionData.includePattern || '';
+  if (excludeInput) excludeInput.value = sectionData.excludePattern || '';
+  
+  // 内部状態の復元
+  const state = getSectionState(sectionId);
+  state.options = sectionData.options || { case: false, word: false, regex: false };
+  state.tabsOnlyMode = sectionData.tabsOnlyMode !== undefined ? sectionData.tabsOnlyMode : true;
+  state.rangeMode = sectionData.rangeMode || false;
+  state.resultOpen = sectionData.resultOpen !== undefined ? sectionData.resultOpen : true;
+  state.color = sectionData.color || '#ffff00';
+  
+  // オプションボタンの表示状態を復元
+  const caseBtn = section.querySelector('[data-role="caseBtn"]');
+  const wordBtn = section.querySelector('[data-role="wordBtn"]');
+  const regexBtn = section.querySelector('[data-role="regexBtn"]');
+  const rangeBtn = section.querySelector('[data-role="rangeBtn"]');
+  const scopeBtn = section.querySelector('[data-role="scopeBtn"]');
+  
+  // オプションボタンの状態を適用
+  [caseBtn, wordBtn, regexBtn, rangeBtn].forEach((btn, index) => {
+    if (btn) {
+      const optName = ['case', 'word', 'regex', 'range'][index];
+      const isActive = optName === 'range' ? state.rangeMode : state.options[optName];
+      btn.style.background = isActive ? 'var(--vscode-button-background, #007acc22)' : '';
+      btn.style.color = isActive ? 'var(--vscode-button-foreground, #fff)' : '';
+    }
+  });
+  
+  // スコープボタンの状態を復元
+  if (scopeBtn) {
+    if (state.tabsOnlyMode) {
+      scopeBtn.textContent = '📄';
+      scopeBtn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+      scopeBtn.style.background = 'var(--vscode-button-background, #007acc22)';
+      scopeBtn.style.color = 'var(--vscode-button-foreground, #fff)';
+    } else {
+      scopeBtn.textContent = '🌐';
+      scopeBtn.title = '検索対象: プロジェクト全体 (クリックでタブ表示ファイルのみに切り替え)';
+      scopeBtn.style.background = '';
+      scopeBtn.style.color = '';
+    }
+  }
+  
+  // 置換ボックスの表示状態を復元
+  const replaceBox = section.querySelector('[data-role="replaceBox"]');
+  const replaceToggleBtn = section.querySelector('[data-role="replaceToggleBtn"]');
+  if (replaceBox && replaceToggleBtn) {
+    if (sectionData.replaceBoxOpen) {
+      replaceBox.style.display = 'flex';
+      replaceToggleBtn.textContent = '⮝';
+    } else {
+      replaceBox.style.display = 'none';
+      replaceToggleBtn.textContent = '⮟';
+    }
+  }
+  
+  // 結果表示の状態を復元
+  const toggleIcon = section.querySelector('[data-role="toggleIcon"]');
+  const resultList = section.querySelector('[data-role="resultList"]');
+  if (toggleIcon && resultList) {
+    toggleIcon.textContent = state.resultOpen ? '▼' : '▲';
+    resultList.style.display = state.resultOpen ? 'block' : 'none';
+  }
+  
+  // 検索テキストがある場合は再検索を実行
+  if (queryInput && queryInput.value.trim()) {
+    setTimeout(() => {
+      search(undefined, queryInput);
+    }, 100); // DOM更新後に実行
+  }
+}
+
 // セクションIDを取得
 function getSectionIdFromElem(elem) {
   const section = elem.closest('.section-frame');
@@ -46,6 +235,7 @@ function toggleOption(opt, btn) {
   btn.style.color = state.options[opt]
     ? 'var(--vscode-button-foreground, #fff)'
     : '';
+  saveState(); // 状態保存
 }
 
 // 範囲検索モードのON/OFF
@@ -61,6 +251,7 @@ function toggleRangeMode(btn) {
     state.rangeStart = null;
     state.rangeEnd = null;
   }
+  saveState(); // 状態保存
 }
 
 // 検索スコープモードのON/OFF（タブ表示ファイルのみ / プロジェクト全体）
@@ -88,6 +279,7 @@ function toggleScopeMode(btn) {
   if (queryInput && queryInput.value.trim()) {
     search(undefined, btn);
   }
+  saveState(); // 状態保存
 }
 
 function toggleResultList(header) {
@@ -95,6 +287,7 @@ function toggleResultList(header) {
   const state = getSectionState(sectionId);
   state.resultOpen = !state.resultOpen;
   updateResultView(sectionId);
+  saveState(); // 状態保存
 }
 
 // 検索実行
@@ -358,6 +551,7 @@ function jumpTo(idx, sectionId) {
 function onHighlightColorChange(input) {
   const sectionId = getSectionIdFromElem(input);
   search(undefined, input);
+  saveState(); // 色変更時に状態保存
 }
 
 // フィルターパターンでEnterキーが押された時の処理
@@ -419,6 +613,7 @@ function toggleReplaceBox(btn) {
     box.style.display = 'none';
     btn.textContent = '⮟';
   }
+  saveState(); // 状態保存
 }
 
 // 1件だけ置換
@@ -525,6 +720,8 @@ function addSection() {
 
   const addBtnWrapper = sections.querySelector('.add-section-btn-wrapper');
   sections.insertBefore(clone, addBtnWrapper);
+  
+  saveState(); // 状態保存
 }
 
 // セクション削除
@@ -593,6 +790,8 @@ function removeSection(btn) {
     // 4. セクションが複数ある場合は通常通り削除
     section.remove();
   }
+  
+  saveState(); // 状態保存
 }
 
 // イベントバインド
@@ -603,10 +802,16 @@ function bindSectionEvents(section) {
     input.onkeydown = function(e) {
       onQueryKeyDown(e, this);
     };
+    input.oninput = function() {
+      saveState(); // テキスト入力時に状態保存
+    };
   });
   section.querySelectorAll('[data-role="replaceText"]').forEach(input => {
     input.onkeydown = function(e) {
       onReplaceKeyDown(e, this);
+    };
+    input.oninput = function() {
+      saveState(); // 置換テキスト入力時に状態保存
     };
   });
   section.querySelectorAll('[data-role="searchDown"]').forEach(btn => {
@@ -670,6 +875,9 @@ function bindSectionEvents(section) {
     input.onkeydown = function(e) {
       onFilterPatternKeyDown(e, this);
     };
+    input.oninput = function() {
+      saveState(); // フィルターパターン入力時に状態保存
+    };
   });
   section.querySelectorAll('.remove-section-btn').forEach(btn => {
     btn.onclick = function() {
@@ -686,25 +894,38 @@ function bindSectionEvents(section) {
 // 初期表示時
 document.addEventListener('DOMContentLoaded', () => {
   console.log('DOM Content Loaded - Initializing MagicSearch');
-  // VSCodeのCtrl+Fハイライト色を取得
-  let rawColor = getComputedStyle(document.documentElement)
-    .getPropertyValue('--vscode-editor-findMatchHighlightBackground');
-  let defaultColor = toColorInputValue(rawColor);
-  console.log('Default color:', defaultColor);
+  
+  // まず状態復元を試みる
+  const restored = restoreState();
+  
+  if (!restored) {
+    // 復元できなかった場合はデフォルト初期化
+    // VSCodeのCtrl+Fハイライト色を取得
+    let rawColor = getComputedStyle(document.documentElement)
+      .getPropertyValue('--vscode-editor-findMatchHighlightBackground');
+    let defaultColor = toColorInputValue(rawColor);
+    console.log('Default color:', defaultColor);
 
-  document.querySelectorAll('.section-frame').forEach(section => {
-    section.querySelectorAll('input[type="color"]').forEach(input => {
-      input.value = defaultColor;
+    document.querySelectorAll('.section-frame').forEach(section => {
+      section.querySelectorAll('input[type="color"]').forEach(input => {
+        input.value = defaultColor;
+      });
+      // スコープボタンの初期状態を設定
+      section.querySelectorAll('[data-role="scopeBtn"]').forEach(btn => {
+        btn.textContent = '📄'; // デフォルトはタブ表示ファイルのみ
+        btn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+        btn.style.background = 'var(--vscode-button-background, #007acc22)';
+        btn.style.color = 'var(--vscode-button-foreground, #fff)';
+      });
+      bindSectionEvents(section);
     });
-    // スコープボタンの初期状態を設定
-    section.querySelectorAll('[data-role="scopeBtn"]').forEach(btn => {
-      btn.textContent = '📄'; // デフォルトはタブ表示ファイルのみ
-      btn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
-      btn.style.background = 'var(--vscode-button-background, #007acc22)';
-      btn.style.color = 'var(--vscode-button-foreground, #fff)';
-    });
-    bindSectionEvents(section);
-  });
+  } else {
+    // 復元成功時は最初のセクションにもイベントをバインド
+    const firstSection = document.querySelector('.section-frame');
+    if (firstSection) {
+      bindSectionEvents(firstSection);
+    }
+  }
   
   const addBtn = document.querySelector('.add-section-btn');
   if (addBtn) {
@@ -735,3 +956,6 @@ window.addSection = addSection;
 window.removeSection = removeSection;
 window.toggleFileVisibility = toggleFileVisibility;
 window.toggleResultList = toggleResultList;
+// 状態管理関数を公開
+window.saveState = saveState;
+window.restoreState = restoreState;

@@ -53,6 +53,12 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
         case 'clearHighlight':
           handleClearHighlight(msg.sectionId);
           break;
+        case 'requestStateRestore':
+          // Webview側からの状態復元要求
+          view.webview.postMessage({
+            command: 'restoreState'
+          });
+          break;
       }
     });
   }
