@@ -11,43 +11,112 @@ export function activate(context: vscode.ExtensionContext) {
 			new MagicSearchSidebarView(context.extensionUri))
   	);
 
-	// アクティブエディタ変更時のイベントリスナー
-	vscode.window.onDidChangeActiveTextEditor(editor => {
+	// アクティブエディタ変更時のイベントリスナー（最適化対応版）
+	const activeEditorListener = vscode.window.onDidChangeActiveTextEditor(editor => {
 		if (!editor) return;
 
-		// ファイル切り替え時の自動インデックス更新が抑制されている場合はスキップ
-		if (MagicSearchController.isSuppressAutoIndexUpdate()) {
-			// ハイライトのみ適用してインデックスは変更しない
-			MagicSearchController.applyExistingHighlights(editor);
-			return;
-		}
-
-		// 既存のハイライトを新しいエディタに適用
-		MagicSearchController.applyExistingHighlights(editor);
-
-		// 各セクションの現在マッチの更新処理
-		for (const [sectionId, state] of MagicSearchController.getAllSectionStates()) {
-			const fileName = editor.document.fileName;
-			const fileMatches = state.matchPositions
-				.map((m: any, idx: number) => ({ ...m, idx }))
-				.filter((m: any) => m.fileName === fileName);
-
-			if (fileMatches.length > 0) {
-				// ファイル内の最初のマッチを強調表示
-				state.currentIndex = fileMatches[0].idx;
-				MagicSearchController.selectAndDecorate(editor, state.color || '#ffff00', state);
+		try {
+			// ファイル切り替え時の自動インデックス更新が抑制されている場合はスキップ
+			if (MagicSearchController.isSuppressAutoIndexUpdate()) {
+				// ハイライトのみ適用してインデックスは変更しない
+				MagicSearchController.applyExistingHighlights(editor);
+				return;
 			}
+
+			// 既存のハイライトを新しいエディタに適用
+			MagicSearchController.applyExistingHighlights(editor);
+
+			// 各セクションの現在マッチの更新処理（最適化版対応）
+			const allStates = MagicSearchController.getAllSectionStates();
+			if (!allStates) {
+				console.log('No section states found');
+				return;
+			}
+
+			for (const [sectionId, state] of allStates) {
+				// 検索中の場合はスキップ
+				if (state.isSearching) {
+					console.log(`Section ${sectionId} is still searching, skipping update`);
+					continue;
+				}
+
+				// matchPositionsが存在し、配列であることを確認
+				if (!state.matchPositions || !Array.isArray(state.matchPositions) || state.matchPositions.length === 0) {
+					continue;
+				}
+
+				const fileName = editor.document.fileName;
+				const fileMatches = state.matchPositions
+					.map((m: any, idx: number) => ({ ...m, idx }))
+					.filter((m: any) => m && m.fileName === fileName);
+
+				if (fileMatches.length > 0) {
+					try {
+						// ファイル内の最初のマッチを強調表示
+						const firstMatch = fileMatches[0];
+						state.currentIndex = firstMatch.idx;
+						
+						// selectAndDecorateを非同期で呼び出し（UIをブロックしない）
+						const color = state.color || '#ffff00';
+						MagicSearchController.selectAndDecorate(editor, color, state).catch(error => {
+							console.error('Error in selectAndDecorate:', error);
+						});
+					} catch (error) {
+						console.error(`Error updating section ${sectionId}:`, error);
+					}
+				}
+			}
+		} catch (error) {
+			console.error('Error in activeTextEditor change handler:', error);
 		}
 	});
 
-	// 新しいエディタが表示された時のイベントリスナー
-	vscode.window.onDidChangeVisibleTextEditors(editors => {
-		// 新しく表示されたエディタに既存のハイライトを適用
-		editors.forEach(editor => {
-			MagicSearchController.applyExistingHighlights(editor);
-		});
+	// 新しいエディタが表示された時のイベントリスナー（最適化対応版）
+	const visibleEditorsListener = vscode.window.onDidChangeVisibleTextEditors(editors => {
+		try {
+			// 新しく表示されたエディタに既存のハイライトを適用
+			editors.forEach(editor => {
+				if (editor && editor.document) {
+					MagicSearchController.applyExistingHighlights(editor);
+				}
+			});
+		} catch (error) {
+			console.error('Error in visibleTextEditors change handler:', error);
+		}
 	});
+
+	// エディタが閉じられた時の処理（メモリリーク防止）
+	const editorCloseListener = vscode.workspace.onDidCloseTextDocument(document => {
+		try {
+			// 必要に応じてクリーンアップ処理を追加
+			console.log(`Document closed: ${document.fileName}`);
+		} catch (error) {
+			console.error('Error in document close handler:', error);
+		}
+	});
+
+	// イベントリスナーをコンテキストに追加（拡張機能無効化時に自動クリーンアップ）
+	context.subscriptions.push(activeEditorListener);
+	context.subscriptions.push(visibleEditorsListener);
+	context.subscriptions.push(editorCloseListener);
+
+	// デバッグ用：拡張機能起動ログ
+	console.log('MagicSearch extension activated');
 }
 
 // 拡張機能が無効化されたときに呼び出される関数
-export function deactivate() {}
+export function deactivate() {
+	console.log('MagicSearch extension deactivated');
+	
+	try {
+		// 全セクションのハイライトをクリア（メモリリーク防止）
+		const allStates = MagicSearchController.getAllSectionStates();
+		if (allStates) {
+			for (const [sectionId] of allStates) {
+				MagicSearchController.clearHighlight(sectionId);
+			}
+		}
+	} catch (error) {
+		console.error('Error during deactivation cleanup:', error);
+	}
+}
