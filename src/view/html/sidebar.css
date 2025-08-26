@@ -198,3 +198,147 @@ html{
   /* 常に縦スクロールバーのスペースを確保（Windows/macOS両対応） */
   overflow-y: scroll;
 }
+
+
+/* パフォーマンス改善用スタイル追加 */
+
+/* プログレスバー関連 */
+.search-progress {
+  margin: 4px 0;
+  background: var(--vscode-progressBar-background, #e0e0e0);
+  border-radius: 2px;
+  height: 4px;
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--vscode-progressBar-background, #007acc);
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  font-size: 0.8em;
+  color: var(--vscode-descriptionForeground, #666);
+  margin-top: 2px;
+}
+
+/* 大量結果表示の警告メッセージ */
+.large-results-warning {
+  padding: 8px;
+  background: var(--vscode-inputValidation-warningBackground, #fff3cd);
+  border: 1px solid var(--vscode-inputValidation-warningBorder, #ffeaa7);
+  border-radius: 4px;
+  margin-bottom: 8px;
+  font-size: 0.9em;
+}
+
+/* パフォーマンス改善: GPUアクセラレーション */
+.result-item {
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  transition: background-color 0.2s ease;
+  /* GPUアクセラレーションを有効化 */
+  will-change: background-color;
+  transform: translateZ(0);
+}
+
+/* スクロール最適化 */
+.result-list {
+  margin-top: 8px;
+  /* スクロール性能を向上 */
+  contain: layout style paint;
+}
+
+/* 大量データ用の最適化されたリスト表示 */
+.result-file-block {
+  margin: 8px 0 4px 0;
+  /* レイアウト最適化 */
+  contain: layout style;
+}
+
+.file-header {
+  color: var(--vscode-sideBarSectionHeader-foreground, #888);
+  font-size: 0.95em;
+  font-weight: bold;
+  margin-bottom: 2px;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* ホバー効果の最適化 */
+  transition: background-color 0.15s ease;
+}
+
+/* ファイル切り替えアイコン */
+.file-toggle-icon {
+  font-size: 0.8em;
+  min-width: 12px;
+  text-align: center;
+  transition: transform 0.2s ease;
+}
+
+/* アクティブな検索結果のより明確な表示 */
+.result-item.active {
+  background: var(--vscode-list-activeSelectionBackground, #007acc22);
+  font-weight: bold;
+  border-left: 3px solid var(--vscode-list-activeSelectionForeground, #007acc);
+  padding-left: 1px; /* ボーダー分調整 */
+}
+
+/* 結果カウント表示の改善 */
+.result-count {
+  font-size: 0.8em;
+  color: var(--vscode-descriptionForeground, #666);
+  margin-left: 4px;
+  font-weight: normal;
+}
+
+/* ファイル別結果の折りたたみ状態の視覚的改善 */
+.file-header.collapsed .file-toggle-icon {
+  transform: rotate(-90deg);
+}
+
+.file-header.expanded .file-toggle-icon {
+  transform: rotate(0deg);
+}
+
+/* ローディング状態のアニメーション */
+@keyframes searchPulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+
+.searching .result-frame {
+  animation: searchPulse 1.5s ease-in-out infinite;
+}
+
+/* 検索中インジケーター */
+.search-indicator {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--vscode-progressBar-background, #007acc);
+  border-top: 2px solid transparent;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-left: 8px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 400px) {
+  .result-item {
+    padding: 1px 2px;
+    font-size: 0.9em;
+  }
+}
