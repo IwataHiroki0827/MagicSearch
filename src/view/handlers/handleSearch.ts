@@ -11,13 +11,13 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     console.log('No active text editor');
     return;
   }
-  
+
   const document = editor.document;
   if (!document) {
     console.log('No document in active editor');
     return;
   }
-  
+
   // バイナリファイル等のチェック（既存ロジック）
   const uri = document.uri;
   if (uri.scheme !== 'file' && uri.scheme !== 'untitled') {
@@ -32,7 +32,7 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     });
     return;
   }
-  
+
   const fileName = uri.fsPath.toLowerCase();
   const binaryExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.ico', '.tiff', '.svg', '.pdf', '.zip', '.exe', '.dll', '.vsix'];
   if (binaryExtensions.some(ext => fileName.endsWith(ext))) {
@@ -47,7 +47,7 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
     });
     return;
   }
-  
+
   console.log('Searching in file:', fileName);
 
   // 検索ワードが空の場合はリセット
@@ -70,7 +70,7 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
 
   let text: string;
   let baseOffset = 0;
-  
+
   try {
     text = document.getText();
     if (msg.rangeMode && msg.rangeStart != null && msg.rangeEnd != null) {
@@ -173,7 +173,7 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
           lines.push('');
           continue;
         }
-        
+
         // 最適化: 既に取得済みの行テキストを使用
         if (m.lineText !== undefined) {
           lines.push(m.lineText);
@@ -219,13 +219,14 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
       sectionId: msg.sectionId,
       matches,
       currentIndex,
-      lines
+      lines,
+      searchHash: msg.searchHash
     });
 
   } catch (error) {
     // エラー処理
     console.error('Search error:', error);
-    
+
     view.webview.postMessage({
       command: 'searchError',
       sectionId: msg.sectionId,
