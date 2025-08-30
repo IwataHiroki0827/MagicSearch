@@ -344,6 +344,22 @@ function bindSectionEvents(section) {
     };
   });
   
+  // ★ 結果リストのスクロールイベントをリスニング
+  section.querySelectorAll('[data-role="resultList"]').forEach(resultList => {
+    let scrollTimeout;
+    resultList.addEventListener('scroll', function() {
+      const sectionId = window.StateManager.getSectionIdFromElem(this);
+      const state = window.StateManager.getSectionState(sectionId);
+      
+      // デバウンス処理（頻繁な更新を防ぐ）
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        state.resultScrollTop = this.scrollTop;
+        console.log(`Scroll position saved: ${this.scrollTop}`);
+      }, 100);
+    });
+  });
+  
   // ★ 新しい検索ボタン（Enterキーと同じ動作）
   section.querySelectorAll('[data-role="searchBtn"]').forEach(btn => {
     btn.onclick = function() {
@@ -402,11 +418,11 @@ function bindSectionEvents(section) {
       // ジャンプと強調表示を実行
       window.SearchHandlers.jumpTo(newIndex, sectionId);
       
-      // フォーカスを検索ボックスに戻す
-      setTimeout(() => {
-        const queryInput = this.closest('.section-frame').querySelector('[data-role="query"]');
-        if (queryInput) queryInput.focus();
-      }, 100);
+      // ★ フォーカス移動機能を削除（スクロール位置問題の原因）
+      // setTimeout(() => {
+      //   const queryInput = this.closest('.section-frame').querySelector('[data-role="query"]');
+      //   if (queryInput) queryInput.focus();
+      // }, 100);
     };
   });
   
@@ -436,11 +452,11 @@ function bindSectionEvents(section) {
       // ジャンプと強調表示を実行
       window.SearchHandlers.jumpTo(newIndex, sectionId);
       
-      // フォーカスを検索ボックスに戻す
-      setTimeout(() => {
-        const queryInput = this.closest('.section-frame').querySelector('[data-role="query"]');
-        if (queryInput) queryInput.focus();
-      }, 100);
+      // ★ フォーカス移動機能を削除（スクロール位置問題の原因）
+      // setTimeout(() => {
+      //   const queryInput = this.closest('.section-frame').querySelector('[data-role="query"]');
+      //   if (queryInput) queryInput.focus();
+      // }, 100);
     };
   });
   

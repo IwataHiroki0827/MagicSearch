@@ -50,6 +50,8 @@ function setupMessageHandlers() {
         msg.totalMatches
       );
     }
+    // ★ フォーカス移動機能を無効化（スクロール位置問題の原因）
+    /*
     if (msg.command === 'focusQuery') {
       const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
       if (section) {
@@ -57,6 +59,7 @@ function setupMessageHandlers() {
         if (input) input.focus();
       }
     }
+    */
     if (msg.command === 'focusReplaceText') {
       const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
       if (section) {

@@ -125,7 +125,7 @@ function jumpTo(idx, sectionId) {
 }
 
 /**
- * 検索結果リスト・件数表示の更新
+ * 検索結果リスト・件数表示の更新（スクロール位置保持対応）
  */
 function updateResultView(sectionId) {
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
@@ -154,6 +154,9 @@ function updateResultView(sectionId) {
   toggleIconElem.textContent = resultOpen ? '▼' : '▲';
 
   if (resultOpen) {
+    // ★ スクロール位置を状態から取得（既存の位置を保持）
+    const currentScrollTop = resultList.scrollTop || state.resultScrollTop || 0;
+    
     resultList.style.display = 'block';
     resultList.innerHTML = '';
 
@@ -226,6 +229,12 @@ function updateResultView(sectionId) {
 
       resultList.appendChild(fileBlock);
     });
+    
+    // ★ スクロール位置を復元し、状態に保存（非同期で実行してDOM更新完了後に適用）
+    setTimeout(() => {
+      resultList.scrollTop = currentScrollTop;
+      state.resultScrollTop = currentScrollTop; // 状態に保存
+    }, 0);
   } else {
     resultList.style.display = 'none';
     resultList.innerHTML = '';

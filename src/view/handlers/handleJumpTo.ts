@@ -64,9 +64,9 @@ export async function handleJumpTo(view: vscode.WebviewView, msg: any) {
     lines
   });
 
-  // ★ ジャンプ後にWebviewのテキストボックスへフォーカスを戻す
-  view.webview.postMessage({
-    command: 'focusQuery',
-    sectionId: msg.sectionId
-  });
+  // ★ ジャンプ後のフォーカス移動機能を削除（スクロール位置問題の原因）
+  // view.webview.postMessage({
+  //   command: 'focusQuery',
+  //   sectionId: msg.sectionId
+  // });
 }

@@ -205,13 +205,16 @@ export async function handleSearch(view: vscode.WebviewView, msg: any) {
       }
     });
 
-    // フォーカスコマンド送信（フィルター変更時以外）
+    // ★ フォーカスコマンド送信を無効化（スクロール位置問題の原因）
+    // フィルター変更時以外でもフォーカスしない
+    /*
     if (!msg.isFilterChange) {
       view.webview.postMessage({
         command: 'focusQuery',
         sectionId: msg.sectionId
       });
     }
+    */
 
     // 結果をWebviewに送信
     view.webview.postMessage({

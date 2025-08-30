@@ -35,7 +35,8 @@ function getSectionState(sectionId) {
       rangeStart: null,
       rangeEnd: null,
       color: '#ffff00',
-      tabsOnlyMode: true  // デフォルトはタブ表示ファイルのみ
+      tabsOnlyMode: true,  // デフォルトはタブ表示ファイルのみ
+      resultScrollTop: 0   // ★ 結果リストのスクロール位置を保持
     });
   }
   return sectionStates.get(sectionId);
