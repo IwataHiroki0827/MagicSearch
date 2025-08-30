@@ -135,50 +135,52 @@ export class MagicSearchController {
         if (newIndex === -1) {
           newIndex = 0;
         }
-      } else {
-        // 通常の検索処理
-        if (direction === 'down') {
-          newIndex = (state.currentIndex + 1) % matches.length;
-        } else if (direction === 'up') {
-          const nextIndex = (state.currentIndex - 1 + matches.length) % matches.length;
-          const currentMatch = matches[state.currentIndex];
-          const nextMatch = matches[nextIndex];
+      } else if (direction === 'down') {
+        // 方向指定がある場合のみインデックス移動
+        newIndex = (state.currentIndex + 1) % matches.length;
+      } else if (direction === 'up') {
+        // 方向指定がある場合のみインデックス移動
+        const nextIndex = (state.currentIndex - 1 + matches.length) % matches.length;
+        const currentMatch = matches[state.currentIndex];
+        const nextMatch = matches[nextIndex];
 
-          // ファイルが変わる場合の特別処理
-          if (currentMatch && nextMatch && currentMatch.fileName !== nextMatch.fileName) {
-            // 移動先ファイルの最後のマッチを探す
-            const targetFileName = nextMatch.fileName;
-            const fileMatches = matches
-              .map((m, idx) => ({ match: m, index: idx }))
-              .filter(item => item.match.fileName === targetFileName);
+        // ファイルが変わる場合の特別処理
+        if (currentMatch && nextMatch && currentMatch.fileName !== nextMatch.fileName) {
+          // 移動先ファイルの最後のマッチを探す
+          const targetFileName = nextMatch.fileName;
+          const fileMatches = matches
+            .map((m, idx) => ({ match: m, index: idx }))
+            .filter(item => item.match.fileName === targetFileName);
 
-            if (fileMatches.length > 0) {
-              newIndex = fileMatches[fileMatches.length - 1].index;
-            } else {
-              newIndex = nextIndex;
-            }
+          if (fileMatches.length > 0) {
+            newIndex = fileMatches[fileMatches.length - 1].index;
           } else {
             newIndex = nextIndex;
           }
         } else {
-          // 方向指定なしの場合は現在の選択位置から最適なマッチを探す
-          const cursorPos = editor.selection.active;
-          newIndex = matches.findIndex(m => {
-            if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
-            return m.range.start.isAfterOrEqual(cursorPos);
-          });
-          if (newIndex === -1) newIndex = 0;
+          newIndex = nextIndex;
         }
+      } else {
+        // 方向指定なしの場合は現在の選択位置から最適なマッチを探す
+        const cursorPos = editor.selection.active;
+        newIndex = matches.findIndex(m => {
+          if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
+          return m.range.start.isAfterOrEqual(cursorPos);
+        });
+        if (newIndex === -1) newIndex = 0;
       }
 
       state.currentIndex = Math.max(0, Math.min(newIndex, matches.length - 1));
 
-      // 非同期でハイライトとデコレーションを適用
+      // ハイライト適用
       setImmediate(() => {
         this.applyHighlightToAllEditors(color, state);
       });
 
-      await this.selectAndDecorate(editor, color, state);
+      // 方向指定がある場合のみジャンプと強調表示を実行
+      if (direction === 'up' || direction === 'down') {
+        await this.selectAndDecorate(editor, color, state);
+      }
 
     } catch (error) {
       if (error instanceof vscode.CancellationError) {

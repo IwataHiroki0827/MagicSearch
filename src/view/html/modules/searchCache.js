@@ -75,15 +75,14 @@ function cleanupOldCache() {
 }
 
 /**
- * 最適化された検索関数
+ * 最適化された検索関数（検索ボタン・Enterキー専用）
  */
 function optimizedSearch(direction, btn, getSectionIdFromElem, getSectionState, updateResultView, jumpTo, performFullSearch) {
-  console.log('Optimized search function called with direction:', direction);
+  console.log('Optimized search function called - search only (no navigation)');
   const sectionId = getSectionIdFromElem(btn);
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const state = getSectionState(sectionId);
   const text = section.querySelector('[data-role="query"]').value;
-  const color = section.querySelector('[data-role="highlightColor"]').value;
   const includePattern = section.querySelector('[data-role="includePattern"]').value;
   const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
   
@@ -100,54 +99,9 @@ function optimizedSearch(direction, btn, getSectionIdFromElem, getSectionState, 
     state.rangeStart, state.rangeEnd, includePattern, excludePattern, state.tabsOnlyMode
   );
   
-  // キャッシュされた情報を取得
-  const cachedSearch = searchCache.get(sectionId);
-  
-  // キャッシュが存在し、パラメータが変わっていない場合
-  if (cachedSearch && 
-      cachedSearch.hash === currentHash && 
-      cachedSearch.matches.length > 0 &&
-      isSearchCacheValid(cachedSearch)) {
-    
-    console.log('★ Using cached search results, moving index only');
-    
-    // インデックスのみ移動
-    const matches = cachedSearch.matches;
-    let newIndex = state.currentIndex;
-    
-    if (direction === 'down') {
-      newIndex = (state.currentIndex + 1) % matches.length;
-    } else if (direction === 'up') {
-      newIndex = (state.currentIndex - 1 + matches.length) % matches.length;
-    }
-    
-    // 状態を更新
-    state.currentIndex = newIndex;
-    state.matches = matches;
-    state.lines = cachedSearch.lines;
-    
-    // 結果表示を更新（検索処理なし）
-    updateResultView(sectionId);
-    
-    // 既存のjumpTo関数を使用して確実にジャンプと強調表示を実行
-    jumpTo(newIndex, sectionId);
-    
-    // フォーカスを検索ボックスに戻す（少し遅らせる）
-    setTimeout(() => {
-      const queryInput = section.querySelector('[data-role="query"]');
-      if (queryInput) queryInput.focus();
-    }, 100);
-    
-  } else {
-    if (cachedSearch && !isSearchCacheValid(cachedSearch)) {
-      console.log('★ Cache expired, performing full search');
-    } else {
-      console.log('Cache miss or parameters changed, performing full search');
-    }
-    
-    // キャッシュが無効な場合は通常の検索を実行
-    performFullSearch(direction, btn, currentHash);
-  }
+  // ★ この関数は検索専用になったので、常に通常の検索を実行
+  console.log('★ Performing search (direction-based search removed)');
+  performFullSearch(direction, btn, currentHash);
 }
 
 /**

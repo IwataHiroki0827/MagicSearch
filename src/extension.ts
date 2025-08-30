@@ -51,19 +51,16 @@ export function activate(context: vscode.ExtensionContext) {
 					.filter((m: any) => m && m.fileName === fileName);
 
 				if (fileMatches.length > 0) {
-					try {
-						// ファイル内の最初のマッチを強調表示
-						const firstMatch = fileMatches[0];
-						state.currentIndex = firstMatch.idx;
-						
-						// selectAndDecorateを非同期で呼び出し（UIをブロックしない）
-						const color = state.color || '#ffff00';
-						MagicSearchController.selectAndDecorate(editor, color, state).catch(error => {
-							console.error('Error in selectAndDecorate:', error);
-						});
-					} catch (error) {
-						console.error(`Error updating section ${sectionId}:`, error);
-					}
+				try {
+				// ファイル内の最初のマッチのインデックスを設定のみ（ジャンプしない）
+				const firstMatch = fileMatches[0];
+				state.currentIndex = firstMatch.idx;
+				
+				// ★ ジャンプと強調表示は実行しない（selectAndDecorateを呼ばない）
+				console.log(`Set index to ${firstMatch.idx} for file ${fileName} without jumping`);
+				} catch (error) {
+				console.error(`Error updating section ${sectionId}:`, error);
+				}
 				}
 			}
 		} catch (error) {
