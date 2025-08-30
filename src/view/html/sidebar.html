@@ -64,6 +64,45 @@
         <button class="add-section-btn" title="セクションを追加">＋</button>
       </div>
     </div>
-    <script src="sidebar.js"></script>
+    
+    <script>
+      console.log('★ Starting MagicSearch module loading...');
+    </script>
+    
+    <!-- ★ モジュール化されたスクリプトを順番に読み込み -->
+    <script src="modules/searchCache.js"></script>
+    <script>
+      console.log('★ SearchCache loaded:', !!window.SearchCache);
+    </script>
+    
+    <script src="modules/stateManager.js"></script>
+    <script>
+      console.log('★ StateManager loaded:', !!window.StateManager);
+    </script>
+    
+    <script src="modules/searchHandlers.js"></script>
+    <script>
+      console.log('★ SearchHandlers loaded:', !!window.SearchHandlers);
+    </script>
+    
+    <script src="modules/eventHandlers.js"></script>
+    <script>
+      console.log('★ EventHandlers loaded:', !!window.EventHandlers);
+    </script>
+    
+    <script src="modules/messageHandlers.js"></script>
+    <script>
+      console.log('★ MessageHandlers loaded:', !!window.MessageHandlers);
+    </script>
+    
+    <script src="sidebar_main.js"></script>
+    <script>
+      console.log('★ MagicSearch initialization completed');
+      console.log('Available functions:', {
+        search: typeof window.search,
+        optimizedSearch: typeof window.optimizedSearch,
+        addSection: typeof window.addSection
+      });
+    </script>
   </body>
 </html>
