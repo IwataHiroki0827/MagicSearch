@@ -125,7 +125,35 @@ function jumpTo(idx, sectionId) {
 }
 
 /**
- * 検索結果リスト・件数表示の更新（スクロール位置保持対応）
+ * テキストを1行に制限し、行番号を付与
+ */
+function formatLineText(text, lineNumber) {
+  if (!text || typeof text !== 'string') {
+    return `<span style="color:#666; font-style:italic;">(空行)</span> <span style="color:#888; font-size:0.9em;">${lineNumber}行目</span>`;
+  }
+  
+  // 改行を削除し、先頭・末尾の空白をトリム
+  const singleLine = text.replace(/\r?\n/g, ' ').trim();
+  
+  // 長すぎる場合は省略
+  const maxLength = 80;
+  const displayText = singleLine.length > maxLength 
+    ? singleLine.substring(0, maxLength) + '...' 
+    : singleLine;
+  
+  // HTMLエスケープ
+  const escapedText = displayText
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+  
+  return `<span>${escapedText}</span> <span style="color:#888; font-size:0.9em;">${lineNumber}行目</span>`;
+}
+
+/**
+ * 検索結果リスト・件数表示の更新（1行表示対応）
  */
 function updateResultView(sectionId) {
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
@@ -144,17 +172,16 @@ function updateResultView(sectionId) {
     : `${currentIndex + 1}件目/${matches.length}件`;
   statusElem.textContent = status;
 
-  const focusLine =
-    (matches.length === 0 || lines.length === 0 || lines[currentIndex] === undefined)
-      ? ''
-      : `<span>${lines[currentIndex]}</span>
-         <span style="float:right; color:#888; font-size:0.9em;">${matches[currentIndex].line + 1}行目</span>`;
+  // フォーカス行の表示（1行形式）
+  const focusLine = (matches.length === 0 || lines.length === 0 || lines[currentIndex] === undefined)
+    ? ''
+    : formatLineText(lines[currentIndex], matches[currentIndex].line + 1);
   focusLineElem.innerHTML = resultOpen ? '' : focusLine;
 
   toggleIconElem.textContent = resultOpen ? '▼' : '▲';
 
   if (resultOpen) {
-    // ★ スクロール位置を状態から取得（既存の位置を保持）
+    // スクロール位置を状態から取得（既存の位置を保持）
     const currentScrollTop = resultList.scrollTop || state.resultScrollTop || 0;
     
     resultList.style.display = 'block';
@@ -208,21 +235,22 @@ function updateResultView(sectionId) {
       
       fileBlock.appendChild(fileHeader);
 
-      // 各マッチ行
+      // 各マッチ行（1行表示）
       fileGroups[fileName].forEach(m => {
         const div = document.createElement('div');
         div.className = 'result-item' + (m.matchIndex === currentIndex ? ' active' : '');
         div.style.marginLeft = '1em';
+        div.style.whiteSpace = 'nowrap';
+        div.style.overflow = 'hidden';
+        div.style.textOverflow = 'ellipsis';
         
         // 表示状態を反映
         const visibilityKey = `${sectionId}-${fileName}`;
         const isVisible = window.StateManager.fileVisibilityStates.get(visibilityKey) ?? true;
         div.style.display = isVisible ? 'block' : 'none';
         
-        div.innerHTML = `
-          <span>${lines[m.matchIndex]}</span>
-          <span style="float:right; color:#888; font-size:0.9em;">${m.line + 1}行目</span>
-        `;
+        // 1行形式でテキストを表示
+        div.innerHTML = formatLineText(lines[m.matchIndex], m.line + 1);
         div.onclick = () => jumpTo(m.matchIndex, sectionId);
         fileBlock.appendChild(div);
       });
@@ -230,7 +258,7 @@ function updateResultView(sectionId) {
       resultList.appendChild(fileBlock);
     });
     
-    // ★ スクロール位置を復元し、状態に保存（非同期で実行してDOM更新完了後に適用）
+    // スクロール位置を復元し、状態に保存（非同期で実行してDOM更新完了後に適用）
     setTimeout(() => {
       resultList.scrollTop = currentScrollTop;
       state.resultScrollTop = currentScrollTop; // 状態に保存

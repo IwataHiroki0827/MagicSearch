@@ -91,20 +91,34 @@
 /* --- 検索結果リスト --- */
 .result-list {
   margin-top: 8px;
+  /* スクロール性能を向上 */
+  contain: layout style paint;
 }
 
-/* --- 検索結果1件ごとの表示 --- */
+/* --- 検索結果1件ごとの表示（1行表示対応） --- */
 .result-item {
   cursor: pointer;
   padding: 2px 4px;
   border-radius: 4px;
-  transition: background 0.2s;
+  transition: background-color 0.2s ease;
+  /* 1行表示のためのスタイル */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* GPUアクセラレーションを有効化 */
+  will-change: background-color;
+  transform: translateZ(0);
+  /* 行の高さを統一 */
+  line-height: 1.4;
+  min-height: 1.4em;
 }
 
-/* --- アクティブな検索結果 --- */
+/* --- アクティブな検索結果（1行表示対応） --- */
 .result-item.active {
   background: var(--vscode-list-activeSelectionBackground, #007acc22);
   font-weight: bold;
+  border-left: 3px solid var(--vscode-list-activeSelectionForeground, #007acc);
+  padding-left: 1px; /* ボーダー分調整 */
 }
 
 /* --- 検索結果ホバー時 --- */
@@ -115,6 +129,16 @@
 /* --- 検索結果ヘッダー --- */
 #resultHeader {
   color: var(--vscode-sideBarSectionHeader-foreground, #333);
+}
+
+/* --- フォーカス行表示（1行表示対応） --- */
+.result-frame [data-role="focusLine"] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+  min-height: 1.4em;
+  padding: 2px 0;
 }
 
 /* --- 丸いカラーサンプル --- */
@@ -199,7 +223,6 @@ html{
   overflow-y: scroll;
 }
 
-
 /* パフォーマンス改善用スタイル追加 */
 
 /* プログレスバー関連 */
@@ -235,24 +258,6 @@ html{
   font-size: 0.9em;
 }
 
-/* パフォーマンス改善: GPUアクセラレーション */
-.result-item {
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 4px;
-  transition: background-color 0.2s ease;
-  /* GPUアクセラレーションを有効化 */
-  will-change: background-color;
-  transform: translateZ(0);
-}
-
-/* スクロール最適化 */
-.result-list {
-  margin-top: 8px;
-  /* スクロール性能を向上 */
-  contain: layout style paint;
-}
-
 /* 大量データ用の最適化されたリスト表示 */
 .result-file-block {
   margin: 8px 0 4px 0;
@@ -280,14 +285,6 @@ html{
   min-width: 12px;
   text-align: center;
   transition: transform 0.2s ease;
-}
-
-/* アクティブな検索結果のより明確な表示 */
-.result-item.active {
-  background: var(--vscode-list-activeSelectionBackground, #007acc22);
-  font-weight: bold;
-  border-left: 3px solid var(--vscode-list-activeSelectionForeground, #007acc);
-  padding-left: 1px; /* ボーダー分調整 */
 }
 
 /* 結果カウント表示の改善 */
@@ -341,4 +338,19 @@ html{
     padding: 1px 2px;
     font-size: 0.9em;
   }
+}
+
+/* 1行表示用の追加スタイル */
+.result-item span:first-child {
+  /* テキスト部分のスタイル */
+  display: inline;
+}
+
+.result-item span:last-child {
+  /* 行番号部分のスタイル */
+  float: right;
+  color: #888;
+  font-size: 0.9em;
+  font-weight: normal;
+  margin-left: 8px;
 }
