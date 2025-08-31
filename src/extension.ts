@@ -2,14 +2,67 @@ import * as vscode from 'vscode';
 import { MagicSearchSidebarView } from './view/MagicSearchSidebarView';
 import { MagicSearchController } from './controller/MagicSearchController';
 
+// サイドバービューの参照を保持
+let sidebarViewProvider: MagicSearchSidebarView;
+
 // 拡張機能の有効化時に呼び出される関数
 export function activate(context: vscode.ExtensionContext) {
   	// Webviewビューのプロバイダーを登録
+  	sidebarViewProvider = new MagicSearchSidebarView(context.extensionUri);
   	context.subscriptions.push(
   		vscode.window.registerWebviewViewProvider(
 			'MagicSearchView',
-			new MagicSearchSidebarView(context.extensionUri))
+			sidebarViewProvider)
   	);
+
+	// 右クリックメニューのコマンドを登録
+	const startSearchCommand = vscode.commands.registerCommand('magicsearch.startSearch', () => {
+		const editor = vscode.window.activeTextEditor;
+		if (!editor) {
+			vscode.window.showErrorMessage('アクティブなエディタがありません');
+			return;
+		}
+
+		const selection = editor.selection;
+		if (selection.isEmpty) {
+			vscode.window.showErrorMessage('テキストが選択されていません');
+			return;
+		}
+
+		const selectedText = editor.document.getText(selection);
+		if (!selectedText.trim()) {
+			vscode.window.showErrorMessage('有効なテキストが選択されていません');
+			return;
+		}
+
+		// ランダムな鮮やかな色を生成（カラーパレットの右上の明るく彩度の高い色）
+		const brightColors = [
+			'#ff0080', // 鮮やかなマゼンタ
+			'#ff0040', // 鮮やかなピンク
+			'#ff8000', // 鮮やかなオレンジ
+			'#ffff00', // 鮮やかな黄色
+			'#80ff00', // 鮮やかなライムグリーン
+			'#00ff00', // 鮮やかな緑
+			'#00ff80', // 鮮やかなスプリンググリーン
+			'#00ffff', // 鮮やかなシアン
+			'#0080ff', // 鮮やかなスカイブルー
+			'#0000ff', // 鮮やかな青
+			'#8000ff', // 鮮やかな紫
+			'#ff00ff', // 鮮やかなマジェンタ
+			'#ff4000', // 鮮やかな赤オレンジ
+			'#ff0000', // 鮮やかな赤
+			'#c0ff00', // 鮮やかな黄緑
+		];
+		const randomColor = brightColors[Math.floor(Math.random() * brightColors.length)];
+
+		// サイドバーに新しいセクションを追加し、検索を実行するメッセージを送信
+		sidebarViewProvider.startSearchWithSelection(selectedText, randomColor);
+
+		// MagicSearchサイドバーにフォーカスを移動
+		vscode.commands.executeCommand('MagicSearchView.focus');
+	});
+
+	context.subscriptions.push(startSearchCommand);
 
 	// アクティブエディタ変更時のイベントリスナー（最適化対応版）
 	const activeEditorListener = vscode.window.onDidChangeActiveTextEditor(editor => {
@@ -55,7 +108,7 @@ export function activate(context: vscode.ExtensionContext) {
 				// ファイル内の最初のマッチのインデックスを設定のみ（ジャンプしない）
 				const firstMatch = fileMatches[0];
 				state.currentIndex = firstMatch.idx;
-				
+
 				// ★ ジャンプと強調表示は実行しない（selectAndDecorateを呼ばない）
 				console.log(`Set index to ${firstMatch.idx} for file ${fileName} without jumping`);
 				} catch (error) {
@@ -104,7 +157,7 @@ export function activate(context: vscode.ExtensionContext) {
 // 拡張機能が無効化されたときに呼び出される関数
 export function deactivate() {
 	console.log('MagicSearch extension deactivated');
-	
+
 	try {
 		// 全セクションのハイライトをクリア（メモリリーク防止）
 		const allStates = MagicSearchController.getAllSectionStates();

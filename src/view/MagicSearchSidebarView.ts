@@ -64,6 +64,23 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
   }
 
   /**
+   * 選択テキストで新しいセクションを追加し、検索を実行する
+   */
+  public startSearchWithSelection(selectedText: string, color: string) {
+    if (!this._view) {
+      console.error('Webview not available');
+      return;
+    }
+
+    // Webviewに選択テキストで新しいセクションを追加するメッセージを送信
+    this._view.webview.postMessage({
+      command: 'addSectionWithSearch',
+      selectedText: selectedText,
+      color: color
+    });
+  }
+
+  /**
    * サイドバーWebviewで表示するHTMLを返す
    * @returns HTML文字列
    */
@@ -73,21 +90,21 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     const srcExists = fs.existsSync(path.join(this._extensionUri.fsPath, 'src'));
     const srcExtensionExists = fs.existsSync(path.join(this._extensionUri.fsPath, 'src', 'extension.ts'));
     const isDevelopment = srcExists && srcExtensionExists;
-    
+
     // フォールバック設定：プライマリでダメならセカンダリを試す
     const primaryDir = isDevelopment ? 'src' : 'dist/src';
     const fallbackDir = isDevelopment ? 'dist/src' : 'src';
-    
+
     // プライマリパスを試す
     let sidebarHtmlPath = path.join(this._extensionUri.fsPath, primaryDir, 'view', 'html', 'sidebar.html');
     let baseDir = primaryDir;
-    
+
     // プライマリが存在しない場合はフォールバックを試す
     if (!fs.existsSync(sidebarHtmlPath)) {
       sidebarHtmlPath = path.join(this._extensionUri.fsPath, fallbackDir, 'view', 'html', 'sidebar.html');
       baseDir = fallbackDir;
     }
-    
+
     // HTMLファイルの存在を確認
     if (!fs.existsSync(sidebarHtmlPath)) {
       console.error(`HTML file not found: ${sidebarHtmlPath}`);
@@ -97,11 +114,11 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
       console.log(`Final base directory: ${baseDir}`);
       return '<html><body><h1>Error: HTML file not found</h1></body></html>';
     }
-    
+
     console.log(`Loading HTML from: ${sidebarHtmlPath}`);
     console.log(`Development mode: ${isDevelopment}`);
     console.log(`Base directory: ${baseDir}`);
-    
+
     // mediaディレクトリ配下の画像をWebView用パスに変換
     // mediaディレクトリは常にルートの'media'にある
     const replaceOneUri = this._view?.webview.asWebviewUri(
@@ -146,7 +163,7 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     html = html.replace('modules/messageHandlers.js', messageHandlersUri?.toString() ?? 'modules/messageHandlers.js');
     html = html.replace('sidebar_main.js', sidebarMainUri?.toString() ?? 'sidebar_main.js');
     html = html.replace('sidebar.css', cssUri?.toString() ?? 'sidebar.css');
-    
+
     console.log(`★ Module URIs:`);
     console.log(`SearchCache: ${searchCacheUri?.toString()}`);
     console.log(`StateManager: ${stateManagerUri?.toString()}`);

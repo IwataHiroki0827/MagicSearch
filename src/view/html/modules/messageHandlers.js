@@ -10,29 +10,36 @@ function setupMessageHandlers() {
   // エディタから範囲情報や検索結果を受け取る
   window.addEventListener('message', event => {
     const msg = event.data;
+
+    // 選択テキストで新しいセクションを追加する処理
+    if (msg.command === 'addSectionWithSearch') {
+      addSectionWithSelectedText(msg.selectedText, msg.color);
+      return;
+    }
+
     if (!msg.sectionId) return;
     const state = window.StateManager.getSectionState(msg.sectionId);
-    
+
     if (msg.command === 'setSelectionRange') {
       state.rangeStart = msg.rangeStart;
       state.rangeEnd = msg.rangeEnd;
       // ★ 範囲が変更されたのでキャッシュを無効化
       window.SearchCache.invalidateSearchCache(msg.sectionId);
     }
-    
+
     if (msg.command === 'showResults') {
       state.matches = msg.matches;
       state.currentIndex = msg.currentIndex;
       state.lines = msg.lines;
       window.SearchHandlers.updateResultView(msg.sectionId);
-      
+
       // ★ 検索結果をキャッシュに保存（ハッシュが提供されている場合）
       if (msg.searchHash) {
         window.SearchCache.updateSearchCache(msg.sectionId, msg.searchHash, msg.matches, msg.lines);
         console.log(`★ Cache stored for ${msg.matches.length} matches with hash: ${msg.searchHash.substring(0, 20)}...`);
       }
     }
-    
+
     if (msg.command === 'search') {
       const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
       if (section) {
@@ -50,16 +57,7 @@ function setupMessageHandlers() {
         msg.totalMatches
       );
     }
-    // ★ フォーカス移動機能を無効化（スクロール位置問題の原因）
-    /*
-    if (msg.command === 'focusQuery') {
-      const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
-      if (section) {
-        const input = section.querySelector('[data-role="query"]');
-        if (input) input.focus();
-      }
-    }
-    */
+
     if (msg.command === 'focusReplaceText') {
       const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
       if (section) {
@@ -73,7 +71,67 @@ function setupMessageHandlers() {
   });
 }
 
+/**
+ * 選択テキストで新しいセクションを追加し、検索を実行する
+ */
+function addSectionWithSelectedText(selectedText, color) {
+  console.log(`Adding new section with selected text: "${selectedText}" and color: ${color}`);
+
+  // 新しいセクションを追加
+  window.EventHandlers.addSection();
+
+  // 最後に追加されたセクションを取得
+  const sections = document.querySelectorAll('.section-frame');
+  const newSection = sections[sections.length - 1];
+  const sectionId = newSection.dataset.sectionId;
+
+  // 検索テキストと色を設定
+  const queryInput = newSection.querySelector('[data-role="query"]');
+  const colorInput = newSection.querySelector('[data-role="highlightColor"]');
+
+  if (queryInput) {
+    queryInput.value = selectedText;
+  }
+
+  if (colorInput) {
+    colorInput.value = color;
+  }
+
+  // 状態を取得してタブ表示ファイルのみモードに設定
+  const state = window.StateManager.getSectionState(sectionId);
+  state.tabsOnlyMode = true; // アクティブファイルのみモード
+
+  // スコープボタンの表示を更新
+  const scopeBtn = newSection.querySelector('[data-role="scopeBtn"]');
+  if (scopeBtn) {
+    scopeBtn.textContent = '📄';
+    scopeBtn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
+    scopeBtn.style.background = 'var(--vscode-button-background, #007acc22)';
+    scopeBtn.style.color = 'var(--vscode-button-foreground, #fff)';
+  }
+
+  // 状態を保存
+  window.StateManager.saveState();
+
+  // 検索を実行
+  setTimeout(() => {
+    if (window.SearchHandlers && window.SearchHandlers.search) {
+      window.SearchHandlers.search(undefined, queryInput);
+    }
+  }, 100); // DOM更新完了後に実行
+
+  // 新しいセクションの検索ボックスにフォーカス
+  setTimeout(() => {
+    if (queryInput) {
+      queryInput.focus();
+      // カーソルを末尾に移動
+      queryInput.setSelectionRange(selectedText.length, selectedText.length);
+    }
+  }, 200);
+}
+
 // エクスポート
 window.MessageHandlers = {
-  setupMessageHandlers
+  setupMessageHandlers,
+  addSectionWithSelectedText
 };

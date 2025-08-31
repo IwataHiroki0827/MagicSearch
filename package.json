@@ -17,26 +17,40 @@
       {
         "command": "magicsearch.helloWorld",
         "title": "Hello World"
+      },
+      {
+        "command": "magicsearch.startSearch",
+        "title": "Start Magic Search",
+        "category": "MagicSearch"
       }
     ],
-  "viewsContainers": {
-    "activitybar": [
-      {
-        "id": "MagicSearchSidebar",
-        "title": "MagicSearch",
-        "icon": "media/MagicSearchIcon2.png"
-      }
-    ]
-  },
-  "views": {
-    "MagicSearchSidebar": [
-      {
-        "id": "MagicSearchView",
-        "name": "MagicSearch",
-        "type": "webview"
-      }
-    ]
-  }
+    "menus": {
+      "editor/context": [
+        {
+          "command": "magicsearch.startSearch",
+          "when": "editorHasSelection",
+          "group": "1_modification"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "MagicSearchSidebar",
+          "title": "MagicSearch",
+          "icon": "media/MagicSearchIcon2.png"
+        }
+      ]
+    },
+    "views": {
+      "MagicSearchSidebar": [
+        {
+          "id": "MagicSearchView",
+          "name": "MagicSearch",
+          "type": "webview"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",

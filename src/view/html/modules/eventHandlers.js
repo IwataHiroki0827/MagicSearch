@@ -16,7 +16,7 @@ function toggleOption(opt, btn) {
   btn.style.color = state.options[opt]
     ? 'var(--vscode-button-foreground, #fff)'
     : '';
-  
+
   // ★ キャッシュを無効化
   window.SearchCache.invalidateSearchCache(sectionId);
   window.StateManager.saveState(); // 状態保存
@@ -37,7 +37,7 @@ function toggleRangeMode(btn) {
     state.rangeStart = null;
     state.rangeEnd = null;
   }
-  
+
   // ★ キャッシュを無効化
   window.SearchCache.invalidateSearchCache(sectionId);
   window.StateManager.saveState(); // 状態保存
@@ -50,7 +50,7 @@ function toggleScopeMode(btn) {
   const sectionId = window.StateManager.getSectionIdFromElem(btn);
   const state = window.StateManager.getSectionState(sectionId);
   state.tabsOnlyMode = !state.tabsOnlyMode;
-  
+
   // ボタンの表示状態を変更
   if (state.tabsOnlyMode) {
     btn.textContent = '📄'; // タブ表示ファイルのみ
@@ -82,13 +82,13 @@ function toggleResultList(header, event) {
     event.preventDefault();
     event.stopPropagation();
   }
-  
+
   const sectionId = window.StateManager.getSectionIdFromElem(header);
   const state = window.StateManager.getSectionState(sectionId);
   state.resultOpen = !state.resultOpen;
   window.SearchHandlers.updateResultView(sectionId);
   window.StateManager.saveState(); // 状態保存
-  
+
   // Return false to ensure no default browser behavior
   return false;
 }
@@ -119,7 +119,7 @@ function onQueryKeyDown(event, input) {
     const sectionId = window.StateManager.getSectionIdFromElem(input);
     const section = input.closest('.section-frame');
     const state = window.StateManager.getSectionState(sectionId);
-    
+
     // 検索のみ実行（directionをundefinedで明示的に指定）
     const message = {
       command: 'search',
@@ -138,7 +138,7 @@ function onQueryKeyDown(event, input) {
       isFilterChange: false,
       tabsOnlyMode: state.tabsOnlyMode
     };
-    
+
     console.log('Sending search-only message from Enter key:', message);
     vscode.postMessage(message);
   }
@@ -243,7 +243,7 @@ function addSection() {
 
   const addBtnWrapper = sections.querySelector('.add-section-btn-wrapper');
   sections.insertBefore(clone, addBtnWrapper);
-  
+
   window.StateManager.saveState(); // 状態保存
 }
 
@@ -274,33 +274,33 @@ function removeSection(btn) {
     const replaceInput = section.querySelector('[data-role="replaceText"]');
     const includeInput = section.querySelector('[data-role="includePattern"]');
     const excludeInput = section.querySelector('[data-role="excludePattern"]');
-    
+
     if (queryInput) queryInput.value = '';
     if (replaceInput) replaceInput.value = '';
     if (includeInput) includeInput.value = '';
     if (excludeInput) excludeInput.value = '';
-    
+
     // 検索結果表示もクリア
     const resultList = section.querySelector('[data-role="resultList"]');
     const resultStatus = section.querySelector('[data-role="resultStatus"]');
     const focusLine = section.querySelector('[data-role="focusLine"]');
-    
+
     if (resultList) resultList.innerHTML = '';
     if (resultStatus) resultStatus.textContent = '0件/0件';
     if (focusLine) focusLine.textContent = '';
-    
+
     // 置換ボックスを閉じる
     const replaceBox = section.querySelector('[data-role="replaceBox"]');
     const replaceToggleBtn = section.querySelector('[data-role="replaceToggleBtn"]');
     if (replaceBox) replaceBox.style.display = 'none';
     if (replaceToggleBtn) replaceToggleBtn.textContent = '⮟';
-    
+
     // オプションボタンをリセット
     section.querySelectorAll('[data-role="caseBtn"], [data-role="wordBtn"], [data-role="regexBtn"], [data-role="rangeBtn"]').forEach(optBtn => {
       optBtn.style.background = '';
       optBtn.style.color = '';
     });
-    
+
     // スコープボタンをデフォルトに戻す
     section.querySelectorAll('[data-role="scopeBtn"]').forEach(scopeBtn => {
       scopeBtn.textContent = '📄';
@@ -308,7 +308,7 @@ function removeSection(btn) {
       scopeBtn.style.background = 'var(--vscode-button-background, #007acc22)';
       scopeBtn.style.color = 'var(--vscode-button-foreground, #fff)';
     });
-    
+
     // 新しい状態で初期化
     const newSectionId = section.dataset.sectionId;
     window.StateManager.sectionStates.delete(newSectionId); // 古い状態を削除
@@ -317,8 +317,109 @@ function removeSection(btn) {
     // 4. セクションが複数ある場合は通常通り削除
     section.remove();
   }
-  
+
   window.StateManager.saveState(); // 状態保存
+}
+
+function toggleResultList(header, event) {
+  // Prevent default behavior and stop event propagation to avoid scroll jumping
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  const sectionId = window.StateManager.getSectionIdFromElem(header);
+  const state = window.StateManager.getSectionState(sectionId);
+  state.resultOpen = !state.resultOpen;
+  window.SearchHandlers.updateResultView(sectionId);
+  window.StateManager.saveState(); // 状態保存
+
+  // Return false to ensure no default browser behavior
+  return false;
+}
+
+/**
+ * 置換UIの表示/非表示切り替え
+ */
+function toggleReplaceBox(btn) {
+  const sectionId = window.StateManager.getSectionIdFromElem(btn);
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const box = section.querySelector('[data-role="replaceBox"]');
+  if (box.style.display === 'none') {
+    box.style.display = 'flex';
+    btn.textContent = '⮝';
+  } else {
+    box.style.display = 'none';
+    btn.textContent = '⮟';
+  }
+  window.StateManager.saveState(); // 状態保存
+}
+
+/**
+ * ★ 修正されたEnterキー処理（検索のみ、インデックス移動なし）
+ */
+function onQueryKeyDown(event, input) {
+  if (event.key === 'Enter') {
+    // Shift+Enterは廃止、Enterは検索のみ（方向指定なし）
+    const sectionId = window.StateManager.getSectionIdFromElem(input);
+    const section = input.closest('.section-frame');
+    const state = window.StateManager.getSectionState(sectionId);
+
+    // 検索のみ実行（directionをundefinedで明示的に指定）
+    const message = {
+      command: 'search',
+      sectionId,
+      text: input.value,
+      direction: undefined, // 方向指定なし
+      color: section.querySelector('[data-role="highlightColor"]').value,
+      caseSensitive: state.options.case,
+      word: state.options.word,
+      regex: state.options.regex,
+      rangeMode: state.rangeMode,
+      rangeStart: state.rangeStart,
+      rangeEnd: state.rangeEnd,
+      includePattern: section.querySelector('[data-role="includePattern"]').value.trim(),
+      excludePattern: section.querySelector('[data-role="excludePattern"]').value.trim(),
+      isFilterChange: false,
+      tabsOnlyMode: state.tabsOnlyMode
+    };
+
+    console.log('Sending search-only message from Enter key:', message);
+    vscode.postMessage(message);
+  }
+}
+
+/**
+ * 置換テキストボックスでEnterキーで1つ置換
+ */
+function onReplaceKeyDown(event, input) {
+  if (event.key === 'Enter') {
+    window.SearchHandlers.replaceOne(input);
+  }
+}
+
+/**
+ * ハイライト色変更時の再描画
+ */
+function onHighlightColorChange(input) {
+  const sectionId = window.StateManager.getSectionIdFromElem(input);
+  window.SearchHandlers.search(undefined, input);
+  window.StateManager.saveState(); // 色変更時に状態保存
+}
+
+/**
+ * フィルターパターンでEnterキーが押された時の処理
+ */
+function onFilterPatternKeyDown(event, input) {
+  if (event.key === 'Enter') {
+    const sectionId = window.StateManager.getSectionIdFromElem(input);
+    // 検索テキストがある場合のみ再検索
+    const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+    const queryInput = section.querySelector('[data-role="query"]');
+    if (queryInput && queryInput.value.trim()) {
+      window.SearchHandlers.searchWithFilterFlag(undefined, input, true); // フィルター変更フラグをtrueに設定
+    }
+  }
 }
 
 /**
@@ -326,7 +427,7 @@ function removeSection(btn) {
  */
 function bindSectionEvents(section) {
   console.log('Binding events for section:', section.dataset.sectionId);
-  
+
   section.querySelectorAll('[data-role="query"]').forEach(input => {
     input.onkeydown = function(e) {
       onQueryKeyDown(e, this);
@@ -343,14 +444,14 @@ function bindSectionEvents(section) {
       window.StateManager.saveState(); // 置換テキスト入力時に状態保存
     };
   });
-  
+
   // ★ 結果リストのスクロールイベントをリスニング
   section.querySelectorAll('[data-role="resultList"]').forEach(resultList => {
     let scrollTimeout;
     resultList.addEventListener('scroll', function() {
       const sectionId = window.StateManager.getSectionIdFromElem(this);
       const state = window.StateManager.getSectionState(sectionId);
-      
+
       // デバウンス処理（頻繁な更新を防ぐ）
       clearTimeout(scrollTimeout);
       scrollTimeout = setTimeout(() => {
@@ -359,7 +460,7 @@ function bindSectionEvents(section) {
       }, 100);
     });
   });
-  
+
   // ★ 新しい検索ボタン（Enterキーと同じ動作）
   section.querySelectorAll('[data-role="searchBtn"]').forEach(btn => {
     btn.onclick = function() {
@@ -367,7 +468,7 @@ function bindSectionEvents(section) {
       const sectionId = window.StateManager.getSectionIdFromElem(this);
       const section = this.closest('.section-frame');
       const state = window.StateManager.getSectionState(sectionId);
-      
+
       // 検索のみ実行（directionをundefinedで明示的に指定）
       const message = {
         command: 'search',
@@ -386,19 +487,19 @@ function bindSectionEvents(section) {
         isFilterChange: false,
         tabsOnlyMode: state.tabsOnlyMode
       };
-      
+
       console.log('Sending search-only message from search button:', message);
       vscode.postMessage(message);
     };
   });
-  
+
   // ★ ↓ボタン（純粋なインデックス移動のみ）
   section.querySelectorAll('[data-role="searchDown"]').forEach(btn => {
     btn.onclick = function() {
       console.log('Index down button clicked (pure navigation only)');
       const sectionId = window.StateManager.getSectionIdFromElem(this);
       const state = window.StateManager.getSectionState(sectionId);
-      
+
       // 検索結果がない場合は何もしない
       if (!state.matches || state.matches.length === 0) {
         console.warn('検索結果がありません。まず🔍ボタンまたはEnterキーで検索を実行してください。');
@@ -407,17 +508,17 @@ function bindSectionEvents(section) {
         if (queryInput) queryInput.focus();
         return;
       }
-      
+
       // 純粋なインデックス移動のみ実行
       const newIndex = (state.currentIndex + 1) % state.matches.length;
       state.currentIndex = newIndex;
-      
+
       // 結果表示を更新
       window.SearchHandlers.updateResultView(sectionId);
-      
+
       // ジャンプと強調表示を実行
       window.SearchHandlers.jumpTo(newIndex, sectionId);
-      
+
       // ★ フォーカス移動機能を削除（スクロール位置問題の原因）
       // setTimeout(() => {
       //   const queryInput = this.closest('.section-frame').querySelector('[data-role="query"]');
@@ -425,14 +526,14 @@ function bindSectionEvents(section) {
       // }, 100);
     };
   });
-  
+
   // ★ ↑ボタン（純粋なインデックス移動のみ）
   section.querySelectorAll('[data-role="searchUp"]').forEach(btn => {
     btn.onclick = function() {
       console.log('Index up button clicked (pure navigation only)');
       const sectionId = window.StateManager.getSectionIdFromElem(this);
       const state = window.StateManager.getSectionState(sectionId);
-      
+
       // 検索結果がない場合は何もしない
       if (!state.matches || state.matches.length === 0) {
         console.warn('検索結果がありません。まず🔍ボタンまたはEnterキーで検索を実行してください。');
@@ -441,17 +542,17 @@ function bindSectionEvents(section) {
         if (queryInput) queryInput.focus();
         return;
       }
-      
+
       // 純粋なインデックス移動のみ実行
       const newIndex = (state.currentIndex - 1 + state.matches.length) % state.matches.length;
       state.currentIndex = newIndex;
-      
+
       // 結果表示を更新
       window.SearchHandlers.updateResultView(sectionId);
-      
+
       // ジャンプと強調表示を実行
       window.SearchHandlers.jumpTo(newIndex, sectionId);
-      
+
       // ★ フォーカス移動機能を削除（スクロール位置問題の原因）
       // setTimeout(() => {
       //   const queryInput = this.closest('.section-frame').querySelector('[data-role="query"]');
@@ -459,7 +560,7 @@ function bindSectionEvents(section) {
       // }, 100);
     };
   });
-  
+
   section.querySelectorAll('[data-role="caseBtn"]').forEach(btn => {
     btn.onclick = function() {
       toggleOption('case', this);
