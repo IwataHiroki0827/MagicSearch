@@ -20,7 +20,26 @@ export function isDevelopmentEnvironment(extensionUri: vscode.Uri): boolean {
  */
 export function getBaseDirectory(extensionUri: vscode.Uri): string {
   const isDevelopment = isDevelopmentEnvironment(extensionUri);
-  return isDevelopment ? 'src' : 'dist/src';
+  
+  // 本番環境では dist/src を使用、開発環境では src を使用
+  if (isDevelopment) {
+    return 'src';
+  } else {
+    // 本番環境：パッケージ化されている場合
+    const distSrcPath = path.join(extensionUri.fsPath, 'dist', 'src', 'view', 'html', 'sidebar.html');
+    if (fs.existsSync(distSrcPath)) {
+      return 'dist/src';
+    }
+    
+    // フォールバック：distディレクトリ直下
+    const distPath = path.join(extensionUri.fsPath, 'dist', 'view', 'html', 'sidebar.html');
+    if (fs.existsSync(distPath)) {
+      return 'dist';
+    }
+    
+    // 最後のフォールバック
+    return 'dist/src';
+  }
 }
 
 /**
@@ -28,31 +47,51 @@ export function getBaseDirectory(extensionUri: vscode.Uri): string {
  */
 export function getFallbackDirectory(extensionUri: vscode.Uri): string {
   const isDevelopment = isDevelopmentEnvironment(extensionUri);
-  return isDevelopment ? 'dist/src' : 'src';
+  
+  if (isDevelopment) {
+    // 開発環境のフォールバック
+    return 'dist/src';
+  } else {
+    // 本番環境のフォールバック
+    const srcPath = path.join(extensionUri.fsPath, 'src', 'view', 'html', 'sidebar.html');
+    if (fs.existsSync(srcPath)) {
+      return 'src';
+    }
+    return 'dist';
+  }
 }
 
 /**
  * HTMLファイルパスを解決
  */
 export function resolveHtmlPath(extensionUri: vscode.Uri): { path: string; baseDir: string } | null {
-  const primaryDir = getBaseDirectory(extensionUri);
-  const fallbackDir = getFallbackDirectory(extensionUri);
+  const isDevelopment = isDevelopmentEnvironment(extensionUri);
+  
+  console.log(`Environment: ${isDevelopment ? 'Development' : 'Production'}`);
+  
+  // 試行する候補パス（優先順）
+  const candidates = isDevelopment 
+    ? [
+        { dir: 'src', path: path.join(extensionUri.fsPath, 'src', 'view', 'html', 'sidebar.html') },
+        { dir: 'dist/src', path: path.join(extensionUri.fsPath, 'dist', 'src', 'view', 'html', 'sidebar.html') }
+      ]
+    : [
+        { dir: 'dist/src', path: path.join(extensionUri.fsPath, 'dist', 'src', 'view', 'html', 'sidebar.html') },
+        { dir: 'src', path: path.join(extensionUri.fsPath, 'src', 'view', 'html', 'sidebar.html') },
+        { dir: 'dist', path: path.join(extensionUri.fsPath, 'dist', 'view', 'html', 'sidebar.html') }
+      ];
 
-  // プライマリパスを試す
-  let htmlPath = path.join(extensionUri.fsPath, primaryDir, 'view', 'html', 'sidebar.html');
-  let baseDir = primaryDir;
-
-  if (!fs.existsSync(htmlPath)) {
-    htmlPath = path.join(extensionUri.fsPath, fallbackDir, 'view', 'html', 'sidebar.html');
-    baseDir = fallbackDir;
+  for (const candidate of candidates) {
+    console.log(`Trying: ${candidate.path}`);
+    if (fs.existsSync(candidate.path)) {
+      console.log(`Found HTML file at: ${candidate.path}`);
+      return { path: candidate.path, baseDir: candidate.dir };
+    }
   }
 
-  if (!fs.existsSync(htmlPath)) {
-    console.error(`HTML file not found: ${htmlPath}`);
-    return null;
-  }
-
-  return { path: htmlPath, baseDir };
+  console.error(`HTML file not found. Tried:`);
+  candidates.forEach(c => console.error(`- ${c.path}`));
+  return null;
 }
 
 /**
@@ -74,15 +113,15 @@ export function createWebviewUris(
     replaceAllImg: createUri('media/ReplaceAll.png'),
 
     // JavaScript モジュール
-    searchCache: createUri(path.join(baseDir, 'view', 'html', 'modules', 'searchCache.js')),
-    stateManager: createUri(path.join(baseDir, 'view', 'html', 'modules', 'stateManager.js')),
-    searchHandlers: createUri(path.join(baseDir, 'view', 'html', 'modules', 'searchHandlers.js')),
-    eventHandlers: createUri(path.join(baseDir, 'view', 'html', 'modules', 'eventHandlers.js')),
-    messageHandlers: createUri(path.join(baseDir, 'view', 'html', 'modules', 'messageHandlers.js')),
-    sidebarMain: createUri(path.join(baseDir, 'view', 'html', 'sidebar_main.js')),
+    searchCache: createUri(path.join(baseDir, 'view', 'html', 'modules', 'searchCache.js').replace(/\\/g, '/')),
+    stateManager: createUri(path.join(baseDir, 'view', 'html', 'modules', 'stateManager.js').replace(/\\/g, '/')),
+    searchHandlers: createUri(path.join(baseDir, 'view', 'html', 'modules', 'searchHandlers.js').replace(/\\/g, '/')),
+    eventHandlers: createUri(path.join(baseDir, 'view', 'html', 'modules', 'eventHandlers.js').replace(/\\/g, '/')),
+    messageHandlers: createUri(path.join(baseDir, 'view', 'html', 'modules', 'messageHandlers.js').replace(/\\/g, '/')),
+    sidebarMain: createUri(path.join(baseDir, 'view', 'html', 'sidebar_main.js').replace(/\\/g, '/')),
 
     // CSS
-    css: createUri(path.join(baseDir, 'view', 'html', 'sidebar.css')),
+    css: createUri(path.join(baseDir, 'view', 'html', 'sidebar.css').replace(/\\/g, '/')),
   };
 }
 
