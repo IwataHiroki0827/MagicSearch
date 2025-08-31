@@ -1,45 +1,36 @@
 import * as vscode from 'vscode';
+import { CONFIG } from '../constants/Config';
+import { getSearchTargetFiles, isSupportedScheme, isBinaryFile } from '../utils/FileUtils';
+import { 
+  createSearchRegex, 
+  searchInText, 
+  sortSearchMatches, 
+  findOptimalIndex,
+  formatSearchError
+} from '../utils/SearchUtils';
+import type { 
+  SectionState, 
+  SearchMatch, 
+  SearchOptions, 
+  ProgressCallback, 
+  CancellationCheck 
+} from '../types';
 
 /**
- * 検索結果の部分的な状態
- */
-interface PartialSearchResult {
-  matches: { fileName: string, range: vscode.Range, lineText?: string }[];
-  processedFiles: number;
-  totalFiles: number;
-  isComplete: boolean;
-  cancelToken?: vscode.CancellationToken;
-}
-
-/**
- * 検索処理を担当するコントローラークラス（パフォーマンス最適化版）
- * セクションごとに状態を保持するように変更
+ * 検索処理を担当するコントローラークラス（リファクタリング版）
  */
 export class MagicSearchController {
-  // セクションごとの状態管理
-  private static sectionStates: Map<string, {
-    matchPositions: { fileName: string, range: vscode.Range, lineText?: string }[],
-    currentIndex: number,
-    currentDecoration?: vscode.TextEditorDecorationType,
-    highlightDecoration?: vscode.TextEditorDecorationType,
-    color?: string,
-    isSearching?: boolean,
-    partialResult?: PartialSearchResult
-  }> = new Map();
-
-  // ファイル切り替え時の自動インデックス更新を抑制するフラグ
+  private static sectionStates = new Map<string, SectionState>();
   private static suppressAutoIndexUpdate = false;
-
-  // 検索キャンセレーション管理
-  private static searchCancellationTokens: Map<string, vscode.CancellationTokenSource> = new Map();
+  private static searchCancellationTokens = new Map<string, vscode.CancellationTokenSource>();
 
   /**
-   * メインの検索処理（最適化版）
+   * メインの検索処理
    */
   public static async search(
     sectionId: string,
     query: string,
-    direction: 'up' | 'down' | undefined,
+    direction?: 'up' | 'down',
     color: string = '#ffff00',
     caseSensitive?: boolean,
     word?: boolean,
@@ -49,56 +40,81 @@ export class MagicSearchController {
     rangeMode?: boolean,
     afterReplace?: boolean,
     replacedIndex?: number,
-    replacedPosition?: { line: number, character: number },
+    replacedPosition?: { line: number; character: number },
     replacedFileName?: string,
     originalTotalMatches?: number,
     includePattern?: string,
     excludePattern?: string,
     tabsOnlyMode?: boolean,
-    progressCallback?: (processed: number, total: number) => void
-  ) {
+    progressCallback?: ProgressCallback
+  ): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !query?.trim()) return;
 
-    // 既存の検索をキャンセル
-    this.cancelSearch(sectionId);
+    const searchOptions: SearchOptions = {
+      sectionId,
+      query,
+      direction,
+      color,
+      caseSensitive,
+      word,
+      regex,
+      text,
+      baseOffset,
+      rangeMode,
+      afterReplace,
+      replacedIndex,
+      replacedPosition,
+      replacedFileName,
+      originalTotalMatches,
+      includePattern,
+      excludePattern,
+      tabsOnlyMode
+    };
 
-    const doc = editor.document;
-    const searchText = text ?? doc.getText();
-
-    // 状態初期化
-    if (!this.sectionStates.has(sectionId)) {
-      this.sectionStates.set(sectionId, {
-        matchPositions: [],
-        currentIndex: 0,
-        currentDecoration: undefined,
-        highlightDecoration: undefined,
-        isSearching: false
-      });
+    try {
+      await this.executeSearch(editor, searchOptions, progressCallback);
+    } catch (error) {
+      this.handleSearchError(sectionId, error);
     }
+  }
 
-    const state = this.sectionStates.get(sectionId)!;
+  /**
+   * 検索を実行
+   */
+  private static async executeSearch(
+    editor: vscode.TextEditor,
+    options: SearchOptions,
+    progressCallback?: ProgressCallback
+  ): Promise<void> {
+    // 既存の検索をキャンセル
+    this.cancelSearch(options.sectionId);
+
+    // 状態を初期化
+    const state = this.initializeSectionState(options.sectionId);
     state.isSearching = true;
 
     // キャンセレーショントークンを作成
     const cancellationTokenSource = new vscode.CancellationTokenSource();
-    this.searchCancellationTokens.set(sectionId, cancellationTokenSource);
+    this.searchCancellationTokens.set(options.sectionId, cancellationTokenSource);
 
     try {
       // プログレス表示付きで検索実行
       const matches = await vscode.window.withProgress({
         location: vscode.ProgressLocation.Notification,
-        title: `MagicSearch: "${query}" を検索中...`,
+        title: `MagicSearch: "${options.query}" を検索中...`,
         cancellable: true
       }, async (progress, token) => {
-        const checkCancellation = () => {
-        if (token.isCancellationRequested || cancellationTokenSource.token.isCancellationRequested) {
-          throw new vscode.CancellationError();
-        }
-      };
-        return await this.getMatchPositionsOptimized(
-          query, caseSensitive, word, regex, baseOffset, searchText, rangeMode,
-          includePattern, excludePattern, tabsOnlyMode, checkCancellation,
+        const checkCancellation: CancellationCheck = () => {
+          if (token.isCancellationRequested || cancellationTokenSource.token.isCancellationRequested) {
+            throw new vscode.CancellationError();
+          }
+        };
+
+        return await this.performSearch(
+          options,
+          editor.document,
+          checkCancellation,
           (processed, total) => {
             progress.report({
               message: `${processed}/${total} ファイル処理済み`,
@@ -109,252 +125,228 @@ export class MagicSearchController {
         );
       });
 
-      if (cancellationTokenSource.token.isCancellationRequested) {
-        return;
-      }
+      // 検索完了後の処理
+      await this.handleSearchResults(state, matches, options, editor);
 
-      state.matchPositions = matches ?? [];
-      state.isSearching = false;
-
-      if (!matches || matches.length === 0) {
-        state.currentIndex = 0;
-        return;
-      }
-
-      let newIndex = 0;
-
-      // 置換後の特別な処理
-      if (afterReplace && replacedIndex !== undefined && replacedPosition && replacedFileName && originalTotalMatches) {
-        // 置換された位置より後の最初のマッチを探す
-        newIndex = matches.findIndex(m => {
-          if (m.fileName !== replacedFileName) return m.fileName > replacedFileName;
-          if (m.range.start.line !== replacedPosition.line) return m.range.start.line > replacedPosition.line;
-          return m.range.start.character > replacedPosition.character;
-        });
-
-        if (newIndex === -1) {
-          newIndex = 0;
-        }
-      } else if (direction === 'down') {
-        // 方向指定がある場合のみインデックス移動
-        newIndex = (state.currentIndex + 1) % matches.length;
-      } else if (direction === 'up') {
-        // 方向指定がある場合のみインデックス移動
-        const nextIndex = (state.currentIndex - 1 + matches.length) % matches.length;
-        const currentMatch = matches[state.currentIndex];
-        const nextMatch = matches[nextIndex];
-
-        // ファイルが変わる場合の特別処理
-        if (currentMatch && nextMatch && currentMatch.fileName !== nextMatch.fileName) {
-          // 移動先ファイルの最後のマッチを探す
-          const targetFileName = nextMatch.fileName;
-          const fileMatches = matches
-            .map((m, idx) => ({ match: m, index: idx }))
-            .filter(item => item.match.fileName === targetFileName);
-
-          if (fileMatches.length > 0) {
-            newIndex = fileMatches[fileMatches.length - 1].index;
-          } else {
-            newIndex = nextIndex;
-          }
-        } else {
-          newIndex = nextIndex;
-        }
-      } else {
-        // 方向指定なしの場合は現在の選択位置から最適なマッチを探す
-        const cursorPos = editor.selection.active;
-        newIndex = matches.findIndex(m => {
-          if (m.fileName !== doc.fileName) return m.fileName > doc.fileName;
-          return m.range.start.isAfterOrEqual(cursorPos);
-        });
-        if (newIndex === -1) newIndex = 0;
-      }
-
-      state.currentIndex = Math.max(0, Math.min(newIndex, matches.length - 1));
-
-      // ハイライト適用
-      setImmediate(() => {
-        this.applyHighlightToAllEditors(color, state);
-      });
-
-      // 方向指定がある場合のみジャンプと強調表示を実行
-      if (direction === 'up' || direction === 'down') {
-        await this.selectAndDecorate(editor, color, state);
-      }
-
-    } catch (error) {
-      if (error instanceof vscode.CancellationError) {
-        console.log('Search cancelled');
-      } else {
-        console.error('Search error:', error);
-        vscode.window.showErrorMessage(`検索エラー: ${error}`);
-      }
     } finally {
       state.isSearching = false;
-      this.searchCancellationTokens.delete(sectionId);
+      this.searchCancellationTokens.delete(options.sectionId);
     }
   }
 
   /**
-   * 最適化されたマッチ箇所取得（バッチ処理・非同期・プログレス付き）
+   * 実際の検索処理
    */
-  private static async getMatchPositionsOptimized(
-    query: string,
-    caseSensitive?: boolean,
-    word?: boolean,
-    regex?: boolean,
-    baseOffset: number = 0,
-    searchText?: string,
-    rangeMode?: boolean,
-    includePattern?: string,
-    excludePattern?: string,
-    tabsOnlyMode?: boolean,
-    checkCancellation?: () => void,
-    progressCallback?: (processed: number, total: number) => void
-  ): Promise<{ fileName: string, range: vscode.Range, lineText?: string }[]> {
-    const result: { fileName: string, range: vscode.Range, lineText?: string }[] = [];
-    let uris: vscode.Uri[] = [];
+  private static async performSearch(
+    options: SearchOptions,
+    document: vscode.TextDocument,
+    checkCancellation: CancellationCheck,
+    progressCallback?: ProgressCallback
+  ): Promise<SearchMatch[]> {
+    const searchText = options.text ?? document.getText();
+    
+    // 検索対象ファイルを取得
+    const uris = await getSearchTargetFiles(
+      options.rangeMode,
+      options.tabsOnlyMode,
+      options.includePattern,
+      options.excludePattern
+    );
 
-    // ファイル一覧取得（既存ロジック）
-    if (rangeMode && vscode.window.activeTextEditor) {
-      uris = [vscode.window.activeTextEditor.document.uri];
-    } else if (tabsOnlyMode) {
-      uris = vscode.window.visibleTextEditors.map(editor => editor.document.uri);
-      const uniqueUris = new Map();
-      uris.forEach(uri => uniqueUris.set(uri.toString(), uri));
-      uris = Array.from(uniqueUris.values());
-    } else {
-      // 最大ファイル数制限を追加
-      const MAX_FILES = 5000; // 制限値
-      const excludePatternDefault = '**/{node_modules,*.vsix,*.zip,*.exe,*.dll,*.png,*.jpg,*.jpeg,*.gif,*.bmp,*.ico,*.tiff,*.svg,*.pdf,build,dist,out,coverage,.git,.vscode,temp,tmp}/**';
+    // 正規表現を作成
+    const regex = createSearchRegex({
+      query: options.query,
+      caseSensitive: options.caseSensitive,
+      word: options.word,
+      regex: options.regex
+    });
 
-      uris = await vscode.workspace.findFiles('**/*', excludePatternDefault, MAX_FILES);
-
-      // バイナリファイル除外
-      const binaryExtensions = ['.vsix', '.zip', '.exe', '.dll', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.ico', '.tiff', '.svg', '.pdf', '.bin', '.dat', '.so', '.dylib'];
-      uris = uris.filter(uri => {
-        const fileName = uri.fsPath.toLowerCase();
-        return !binaryExtensions.some(ext => fileName.endsWith(ext));
-      });
-
-      uris = this.applyUserFilters(uris, includePattern, excludePattern);
-    }
-
-    // 正規表現準備
-    let flags = 'g';
-    if (caseSensitive !== true) flags += 'i';
-    if (regex) flags += 'm';
-
-    let pattern = query;
     if (!regex) {
-      pattern = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (word) {
-        pattern = `\\b${pattern}\\b`;
-      }
+      throw new Error('Invalid regular expression');
     }
 
-    let re: RegExp;
-    try {
-      re = new RegExp(pattern, flags);
-    } catch (e) {
-      vscode.window.setStatusBarMessage(`正規表現エラー: ${e}`, 3000);
-      return [];
-    }
+    // バッチ処理で検索実行
+    const allMatches = await this.searchInBatches(
+      uris,
+      regex,
+      options,
+      searchText,
+      document,
+      checkCancellation,
+      progressCallback
+    );
 
-    // バッチ処理のパラメータ
-    const BATCH_SIZE = 20; // 同時処理ファイル数
+    return sortSearchMatches(allMatches);
+  }
+
+  /**
+   * バッチ処理で複数ファイルを検索
+   */
+  private static async searchInBatches(
+    uris: vscode.Uri[],
+    regex: RegExp,
+    options: SearchOptions,
+    searchText: string,
+    document: vscode.TextDocument,
+    checkCancellation: CancellationCheck,
+    progressCallback?: ProgressCallback
+  ): Promise<SearchMatch[]> {
+    const result: SearchMatch[] = [];
     const totalFiles = uris.length;
     let processedFiles = 0;
 
-    // ファイルをバッチ毎に処理
-    for (let i = 0; i < uris.length; i += BATCH_SIZE) {
-      if (checkCancellation) {
-        checkCancellation();
-      }
+    for (let i = 0; i < uris.length; i += CONFIG.PERFORMANCE.BATCH_SIZE) {
+      checkCancellation();
 
-      const batch = uris.slice(i, i + BATCH_SIZE);
-
-      // バッチ内のファイルを並列処理
-      const batchPromises = batch.map(async (uri) => {
-        try {
-          if (uri.scheme !== 'file' && uri.scheme !== 'untitled') {
-            return [];
-          }
-
-          const doc = await vscode.workspace.openTextDocument(uri);
-          let text = doc.getText();
-          let offset = 0;
-
-          if (rangeMode && searchText && baseOffset >= 0 && doc === vscode.window.activeTextEditor?.document) {
-            text = searchText;
-            offset = baseOffset;
-          }
-
-          const fileMatches: { fileName: string, range: vscode.Range, lineText?: string }[] = [];
-          let match;
-          const localRe = new RegExp(re.source, re.flags); // 正規表現を複製
-
-          while ((match = localRe.exec(text))) {
-            if (match[0].length === 0) {
-              localRe.lastIndex++;
-              continue;
-            }
-
-            const startPos = doc.positionAt(offset + match.index);
-            const endPos = doc.positionAt(offset + match.index + match[0].length);
-            const range = new vscode.Range(startPos, endPos);
-
-            // 行テキストも同時に取得（パフォーマンス向上）
-            const lineText = doc.lineAt(startPos.line).text;
-
-            fileMatches.push({
-              fileName: uri.fsPath,
-              range,
-              lineText
-            });
-          }
-
-          return fileMatches;
-
-        } catch (error) {
-          console.warn('Error processing file:', uri.toString(), error);
-          return [];
-        }
-      });
-
-      // バッチ完了を待機
+      const batch = uris.slice(i, i + CONFIG.PERFORMANCE.BATCH_SIZE);
+      const batchPromises = batch.map(uri => this.searchInFile(uri, regex, options, searchText, document));
+      
       const batchResults = await Promise.all(batchPromises);
-
-      // 結果をマージ
+      
       for (const fileMatches of batchResults) {
         result.push(...fileMatches);
       }
 
       processedFiles += batch.length;
-
-      // プログレス報告
       progressCallback?.(processedFiles, totalFiles);
 
-      // UI更新のための小さな遅延（UIをブロックしないため）
-      if (i % (BATCH_SIZE * 2) === 0) {
+      // UI更新のための遅延
+      if (i % (CONFIG.PERFORMANCE.BATCH_SIZE * 2) === 0) {
         await new Promise(resolve => setImmediate(resolve));
       }
     }
-
-    // ソート
-    result.sort((a, b) => {
-      if (a.fileName !== b.fileName) return a.fileName.localeCompare(b.fileName);
-      if (a.range.start.line !== b.range.start.line) return a.range.start.line - b.range.start.line;
-      return a.range.start.character - b.range.start.character;
-    });
 
     return result;
   }
 
   /**
-   * 検索キャンセル
+   * 単一ファイルで検索
    */
-  public static cancelSearch(sectionId: string) {
+  private static async searchInFile(
+    uri: vscode.Uri,
+    regex: RegExp,
+    options: SearchOptions,
+    searchText: string,
+    originalDocument: vscode.TextDocument
+  ): Promise<SearchMatch[]> {
+    try {
+      if (!isSupportedScheme(uri) || isBinaryFile(uri)) {
+        return [];
+      }
+
+      const doc = await vscode.workspace.openTextDocument(uri);
+      let text = doc.getText();
+      let baseOffset = 0;
+
+      // 範囲検索の場合の特別処理
+      if (options.rangeMode && searchText && options.baseOffset !== undefined && options.baseOffset >= 0 && doc === originalDocument) {
+        text = searchText;
+        baseOffset = options.baseOffset;
+      }
+
+      return searchInText(text, regex, doc, baseOffset);
+    } catch (error) {
+      console.warn('Error processing file:', uri.toString(), error);
+      return [];
+    }
+  }
+
+  /**
+   * 検索結果を処理
+   */
+  private static async handleSearchResults(
+    state: SectionState,
+    matches: SearchMatch[],
+    options: SearchOptions,
+    editor: vscode.TextEditor
+  ): Promise<void> {
+    state.matchPositions = matches;
+
+    if (matches.length === 0) {
+      state.currentIndex = 0;
+      return;
+    }
+
+    // 最適なインデックスを決定
+    const newIndex = this.calculateOptimalIndex(state, matches, options, editor);
+    state.currentIndex = Math.max(0, Math.min(newIndex, matches.length - 1));
+
+    // ハイライトを適用
+    setImmediate(() => {
+      this.applyHighlightToAllEditors(options.color!, state);
+    });
+
+    // 方向指定がある場合のみジャンプと強調表示を実行
+    if (options.direction === 'up' || options.direction === 'down') {
+      await this.selectAndDecorate(editor, options.color!, state);
+    }
+  }
+
+  /**
+   * 最適なインデックスを計算
+   */
+  private static calculateOptimalIndex(
+    state: SectionState,
+    matches: SearchMatch[],
+    options: SearchOptions,
+    editor: vscode.TextEditor
+  ): number {
+    if (options.afterReplace && options.replacedIndex !== undefined && options.replacedPosition && options.replacedFileName) {
+      // 置換後の特別な処理
+      const index = matches.findIndex(m => {
+        if (m.fileName !== options.replacedFileName) return m.fileName > options.replacedFileName!;
+        if (m.range.start.line !== options.replacedPosition!.line) return m.range.start.line > options.replacedPosition!.line;
+        return m.range.start.character > options.replacedPosition!.character;
+      });
+      return index === -1 ? 0 : index;
+    }
+
+    return findOptimalIndex(
+      matches,
+      options.direction,
+      state.currentIndex,
+      editor.selection.active,
+      editor.document.fileName
+    );
+  }
+
+  /**
+   * セクション状態を初期化
+   */
+  private static initializeSectionState(sectionId: string): SectionState {
+    if (!this.sectionStates.has(sectionId)) {
+      this.sectionStates.set(sectionId, {
+        matchPositions: [],
+        currentIndex: 0,
+        isSearching: false
+      });
+    }
+    return this.sectionStates.get(sectionId)!;
+  }
+
+  /**
+   * 検索エラーを処理
+   */
+  private static handleSearchError(sectionId: string, error: unknown): void {
+    const errorMessage = formatSearchError(error);
+    
+    if (error instanceof vscode.CancellationError) {
+      console.log('Search cancelled');
+    } else {
+      console.error('Search error:', error);
+      vscode.window.showErrorMessage(`検索エラー: ${errorMessage}`);
+    }
+
+    const state = this.sectionStates.get(sectionId);
+    if (state) {
+      state.isSearching = false;
+    }
+  }
+
+  /**
+   * 検索をキャンセル
+   */
+  public static cancelSearch(sectionId: string): void {
     const cancellationTokenSource = this.searchCancellationTokens.get(sectionId);
     if (cancellationTokenSource) {
       cancellationTokenSource.cancel();
@@ -368,76 +360,7 @@ export class MagicSearchController {
   }
 
   /**
-   * ユーザー指定のフィルターを適用（最適化版）
-   */
-  private static applyUserFilters(uris: vscode.Uri[], includePattern?: string, excludePattern?: string): vscode.Uri[] {
-    let filteredUris = uris;
-
-    // Includeパターンを適用
-    if (includePattern && includePattern.trim()) {
-      const includePatterns = includePattern.split(',').map(p => p.trim()).filter(p => p);
-      if (includePatterns.length > 0) {
-        // 正規表現を事前にコンパイル（パフォーマンス向上）
-        const compiledPatterns = includePatterns.map(pattern => {
-          if (pattern.includes('*')) {
-            const regexPattern = pattern.replace(/\*/g, '.*').replace(/\?/g, '.');
-            return new RegExp(`^${regexPattern}$`, 'i');
-          }
-          return pattern.toLowerCase();
-        });
-
-        filteredUris = filteredUris.filter(uri => {
-          const fileName = uri.fsPath;
-          const baseName = fileName.split(/[\\\/]/).pop() || '';
-
-          return compiledPatterns.some((pattern) => {
-            if (pattern instanceof RegExp) {
-              return pattern.test(baseName) || pattern.test(fileName);
-            } else {
-              const patternStr = pattern as string;
-              return baseName.toLowerCase().includes(patternStr) ||
-                     fileName.toLowerCase().includes(patternStr);
-            }
-          });
-        });
-      }
-    }
-
-    // Excludeパターンを適用
-    if (excludePattern && excludePattern.trim()) {
-      const excludePatterns = excludePattern.split(',').map(p => p.trim()).filter(p => p);
-      if (excludePatterns.length > 0) {
-        const compiledPatterns = excludePatterns.map(pattern => {
-          if (pattern.includes('*')) {
-            const regexPattern = pattern.replace(/\*/g, '.*').replace(/\?/g, '.');
-            return new RegExp(`^${regexPattern}$`, 'i');
-          }
-          return pattern.toLowerCase();
-        });
-
-        filteredUris = filteredUris.filter(uri => {
-          const fileName = uri.fsPath;
-          const baseName = fileName.split(/[\\\/]/).pop() || '';
-
-          return !compiledPatterns.some((pattern) => {
-            if (pattern instanceof RegExp) {
-              return pattern.test(baseName) || pattern.test(fileName);
-            } else {
-              const patternStr = pattern as string;
-              return baseName.toLowerCase().includes(patternStr) ||
-                     fileName.toLowerCase().includes(patternStr);
-            }
-          });
-        });
-      }
-    }
-
-    console.log(`Filtered ${uris.length} files to ${filteredUris.length} files`);
-    return filteredUris;
-  }
-
-  /**
-   * 検索状態取得
+   * 検索状態を取得
    */
   public static isSearching(sectionId: string): boolean {
     const state = this.sectionStates.get(sectionId);
@@ -445,9 +368,9 @@ export class MagicSearchController {
   }
 
   /**
-   * 全エディタに常時ハイライトを適用
+   * 全エディタにハイライトを適用
    */
-  public static applyHighlightToAllEditors(color: string, state: any) {
+  public static applyHighlightToAllEditors(color: string, state: SectionState): void {
     // 既存のハイライト装飾を削除
     if (state.highlightDecoration) {
       vscode.window.visibleTextEditors.forEach(editor => {
@@ -468,8 +391,8 @@ export class MagicSearchController {
     vscode.window.visibleTextEditors.forEach(editor => {
       const fileName = editor.document.fileName;
       const ranges = state.matchPositions
-        .filter((m: any) => m.fileName === fileName)
-        .map((m: any) => m.range);
+        .filter(m => m.fileName === fileName)
+        .map(m => m.range);
 
       if (ranges.length > 0 && state.highlightDecoration) {
         editor.setDecorations(state.highlightDecoration, ranges);
@@ -480,21 +403,19 @@ export class MagicSearchController {
   /**
    * 選択・強調表示
    */
-  public static async selectAndDecorate(editor: vscode.TextEditor, color: string, state: any) {
+  public static async selectAndDecorate(editor: vscode.TextEditor, color: string, state: SectionState): Promise<void> {
     const currentMatch = state.matchPositions[state.currentIndex];
     if (!currentMatch) return;
-    const currentRange = currentMatch.range;
 
     // 現在のマッチのファイルがアクティブエディタと異なる場合はファイルを開く
     if (editor.document.fileName !== currentMatch.fileName) {
-      // ファイル切り替え時の自動インデックス更新を抑制
       this.suppressAutoIndexUpdate = true;
       const doc = await vscode.workspace.openTextDocument(currentMatch.fileName);
       editor = await vscode.window.showTextDocument(doc, { preview: false });
-      // フラグをクリア（少し遅らせてイベント処理が完了するのを待つ）
+      
       setTimeout(() => {
         this.suppressAutoIndexUpdate = false;
-      }, 100);
+      }, CONFIG.UI.INDEX_UPDATE_SUPPRESS_TIME);
     }
 
     // 既存の現在マッチ装飾を削除
@@ -513,10 +434,8 @@ export class MagicSearchController {
     });
 
     // アクティブエディタでの選択とスクロール
-    editor.selection = new vscode.Selection(
-      currentRange.start,
-      currentRange.end
-    );
+    const currentRange = currentMatch.range;
+    editor.selection = new vscode.Selection(currentRange.start, currentRange.end);
     editor.revealRange(currentRange, vscode.TextEditorRevealType.InCenter);
 
     // 全エディタで現在マッチの装飾を適用
@@ -535,27 +454,29 @@ export class MagicSearchController {
   }
 
   /**
-   * セクションごとの状態取得
+   * セクション状態を取得
    */
-  public static getSectionState(sectionId: string) {
+  public static getSectionState(sectionId: string): SectionState | undefined {
     return this.sectionStates.get(sectionId);
   }
 
   /**
    * すべてのセクション状態を取得
    */
-  public static getAllSectionStates() {
+  public static getAllSectionStates(): Map<string, SectionState> {
     return this.sectionStates;
   }
 
   /**
-   * ジャンプ処理
+   * 指定位置にジャンプ
    */
-  public static async jumpTo(sectionId: string, index: number, color: string) {
+  public static async jumpTo(sectionId: string, index: number, color: string): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor) return;
+    
     const state = this.getSectionState(sectionId);
     if (!state || !state.matchPositions[index]) return;
+    
     state.currentIndex = index;
     await this.selectAndDecorate(editor, color, state);
   }
@@ -563,48 +484,48 @@ export class MagicSearchController {
   /**
    * 指定セクションのハイライトを解除
    */
-  public static clearHighlight(sectionId: string) {
+  public static clearHighlight(sectionId: string): void {
     const state = this.sectionStates.get(sectionId);
-    if (state) {
-      // 全エディタからハイライトを削除
-      if (state.highlightDecoration) {
-        vscode.window.visibleTextEditors.forEach(editor => {
-          if (state.highlightDecoration) {
-            editor.setDecorations(state.highlightDecoration, []);
-          }
-        });
-        state.highlightDecoration.dispose();
-        state.highlightDecoration = undefined;
-      }
-      if (state.currentDecoration) {
-        vscode.window.visibleTextEditors.forEach(editor => {
-          if (state.currentDecoration) {
-            editor.setDecorations(state.currentDecoration, []);
-          }
-        });
-        state.currentDecoration.dispose();
-        state.currentDecoration = undefined;
-      }
+    if (!state) return;
+
+    // 全エディタからハイライトを削除
+    if (state.highlightDecoration) {
+      vscode.window.visibleTextEditors.forEach(editor => {
+        if (state.highlightDecoration) {
+          editor.setDecorations(state.highlightDecoration, []);
+        }
+      });
+      state.highlightDecoration.dispose();
     }
+
+    if (state.currentDecoration) {
+      vscode.window.visibleTextEditors.forEach(editor => {
+        if (state.currentDecoration) {
+          editor.setDecorations(state.currentDecoration, []);
+        }
+      });
+      state.currentDecoration.dispose();
+    }
+
     this.sectionStates.delete(sectionId);
   }
 
   /**
-   * 新規エディタが開かれた時に既存のハイライトを適用するメソッド
+   * 新規エディタが開かれた時に既存のハイライトを適用
    */
-  public static applyExistingHighlights(editor: vscode.TextEditor) {
-    for (const [sectionId, state] of this.sectionStates) {
+  public static applyExistingHighlights(editor: vscode.TextEditor): void {
+    for (const [, state] of this.sectionStates) {
       if (state.highlightDecoration && state.matchPositions) {
         const fileName = editor.document.fileName;
         const ranges = state.matchPositions
-          .filter((m: any) => m.fileName === fileName)
-          .map((m: any) => m.range);
+          .filter(m => m.fileName === fileName)
+          .map(m => m.range);
 
         if (ranges.length > 0 && state.highlightDecoration) {
           editor.setDecorations(state.highlightDecoration, ranges);
         }
 
-        // 現在のマッチが表示されているファイルなら、現在マッチの装飾も適用
+        // 現在のマッチの装飾も適用
         if (state.currentDecoration && state.matchPositions[state.currentIndex]) {
           const currentMatch = state.matchPositions[state.currentIndex];
           if (currentMatch.fileName === fileName && state.currentDecoration) {
