@@ -6,7 +6,8 @@ import {
   searchInText, 
   sortSearchMatches, 
   findOptimalIndex,
-  formatSearchError
+  formatSearchError,
+  formatFilePathForDisplay
 } from '../utils/SearchUtils';
 import type { 
   SectionState, 

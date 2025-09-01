@@ -132,3 +132,59 @@ export function formatSearchError(error: unknown): string {
   }
   return error instanceof Error ? error.message : 'Unknown search error';
 }
+
+/**
+ * ファイルパスを「ファイル名 (プロジェクトルートからのパス)」形式に変換
+ */
+export function formatFilePathForDisplay(fullPath: string): string {
+  if (!fullPath) return '';
+  
+  // バックスラッシュを正規化
+  const normalizedPath = fullPath.replace(/\\/g, '/');
+  
+  // ファイル名を取得
+  const fileName = normalizedPath.split('/').pop() || '';
+  
+  // ワークスペースフォルダーからの相対パスを取得
+  const workspaceFolders = vscode.workspace.workspaceFolders;
+  if (workspaceFolders && workspaceFolders.length > 0) {
+    for (const folder of workspaceFolders) {
+      const workspaceRoot = folder.uri.fsPath.replace(/\\/g, '/');
+      if (normalizedPath.startsWith(workspaceRoot)) {
+        const relativePath = normalizedPath.substring(workspaceRoot.length + 1);
+        
+        // ファイル名と相対パスが同じ場合はファイル名のみ
+        if (fileName === relativePath) {
+          return fileName;
+        }
+        
+        return `${fileName} (${relativePath})`;
+      }
+    }
+  }
+  
+  // ワークスペースが見つからない場合は一般的なパターンで短縮
+  const patterns = [
+    /.*[\/]([^\/]+[\/]src[\/].*)/,  // /任意のパス/プロジェクト名/src/... パターン
+    /.*[\/]([^\/]+[\/](?:lib|app|components|modules|pages|views)[\/].*)/,  // その他の一般的なフォルダ
+    /.*[\/]([^\/]+[\/][^\/]+\.(?:ts|js|tsx|jsx|vue|html|css|scss|json)$)/,  // 最後のフォルダ/ファイル
+    /.*[\/]([^\/]+[\/].*)/  // 最後から2番目以降のパス
+  ];
+  
+  for (const pattern of patterns) {
+    const match = normalizedPath.match(pattern);
+    if (match && match[1]) {
+      const relativePath = match[1];
+      
+      // ファイル名と相対パスが同じ場合はファイル名のみ
+      if (fileName === relativePath) {
+        return fileName;
+      }
+      
+      return `${fileName} (${relativePath})`;
+    }
+  }
+  
+  // フォールバック: ファイル名のみ
+  return fileName;
+}

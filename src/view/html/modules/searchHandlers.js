@@ -4,6 +4,119 @@
  */
 
 /**
+ * ファイルパスを「ファイル名 プロジェクトルートからのパス」形式に変換
+ */
+function formatFilePath(fullPath) {
+  if (!fullPath) return '';
+  
+  // バックスラッシュを正規化
+  const normalizedPath = fullPath.replace(/\\/g, '/');
+  
+  // ファイル名を取得
+  const fileName = normalizedPath.split('/').pop() || '';
+  
+  // プロジェクトルートからの相対パスを取得
+  // VSCodeのワークスペースフォルダーを基準とする
+  let relativePath = normalizedPath;
+  
+  // 一般的なプロジェクトルートパターンを検出してパスを短縮
+  const patterns = [
+    /.*[\/\\]([^\/\\]+[\/\\]src[\/\\].*)/,  // /任意のパス/プロジェクト名/src/... パターン
+    /.*[\/\\]([^\/\\]+[\/\\](?:lib|app|components|modules|pages|views)[\/\\].*)/,  // その他の一般的なフォルダ
+    /.*[\/\\]([^\/\\]+[\/\\][^\/\\]+\.(?:ts|js|tsx|jsx|vue|html|css|scss|json)$)/,  // 最後のフォルダ/ファイル
+    /.*[\/\\]([^\/\\]+[\/\\].*)/  // 最後から2番目以降のパス
+  ];
+  
+  for (const pattern of patterns) {
+    const match = normalizedPath.match(pattern);
+    if (match && match[1]) {
+      relativePath = match[1];
+      break;
+    }
+  }
+  
+  // ファイル名がパスに含まれていない場合は追加
+  if (!relativePath.endsWith(fileName)) {
+    relativePath = relativePath + '/' + fileName;
+  }
+  
+  // 同じ場合はファイル名のみ返す
+  if (fileName === relativePath) {
+    return fileName;
+  }
+  
+  return `${fileName} (${relativePath})`;
+}
+
+/**
+ * ファイルパスを構造化されたHTMLで表示
+ */
+function createFilePathElement(fullPath) {
+  if (!fullPath) return document.createTextNode('');
+  
+  const normalizedPath = fullPath.replace(/\\/g, '/');
+  const fileName = normalizedPath.split('/').pop() || '';
+  
+  // プロジェクトルートからの相対パスを取得
+  let relativePath = normalizedPath;
+  
+  const patterns = [
+    /.*[\/\\]([^\/\\]+[\/\\]src[\/\\].*)/,
+    /.*[\/\\]([^\/\\]+[\/\\](?:lib|app|components|modules|pages|views)[\/\\].*)/,
+    /.*[\/\\]([^\/\\]+[\/\\][^\/\\]+\.(?:ts|js|tsx|jsx|vue|html|css|scss|json)$)/,
+    /.*[\/\\]([^\/\\]+[\/\\].*)/
+  ];
+  
+  for (const pattern of patterns) {
+    const match = normalizedPath.match(pattern);
+    if (match && match[1]) {
+      relativePath = match[1];
+      break;
+    }
+  }
+  
+  if (!relativePath.endsWith(fileName)) {
+    relativePath = relativePath + '/' + fileName;
+  }
+  
+  // 同じ場合はファイル名のみ
+  if (fileName === relativePath) {
+    const span = document.createElement('span');
+    span.className = 'file-name';
+    span.textContent = fileName;
+    span.style.cssText = `
+      display: inline;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    `;
+    return span;
+  }
+  
+  // ファイル名と相対パスを分けて表示
+  const container = document.createElement('span');
+  container.style.cssText = `
+    display: inline;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  `;
+  
+  const fileNameSpan = document.createElement('span');
+  fileNameSpan.className = 'file-name';
+  fileNameSpan.textContent = fileName;
+  
+  const pathSpan = document.createElement('span');
+  pathSpan.className = 'file-path';
+  pathSpan.textContent = ` (${relativePath})`;
+  
+  container.appendChild(fileNameSpan);
+  container.appendChild(pathSpan);
+  
+  return container;
+}
+
+/**
  * 検索実行
  */
 function search(direction, btn) {
@@ -212,7 +325,8 @@ function updateResultView(sectionId) {
         user-select: none;
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 2px;
+        justify-content: flex-start;
       `;
       
       // 表示状態を取得
@@ -222,13 +336,28 @@ function updateResultView(sectionId) {
       const toggleIcon = document.createElement('span');
       toggleIcon.className = 'file-toggle-icon';
       toggleIcon.textContent = isVisible ? '▼' : '▶';
-      toggleIcon.style.fontSize = '0.8em';
+      toggleIcon.style.cssText = `
+        font-size: 0.8em;
+        min-width: 12px;
+        text-align: center;
+        flex-shrink: 0;
+      `;
       
-      const fileNameSpan = document.createElement('span');
-      fileNameSpan.textContent = fileName;
+      const fileNameContainer = document.createElement('div');
+      fileNameContainer.style.cssText = `
+        display: flex;
+        align-items: center;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+      `;
+      
+      const pathElement = createFilePathElement(fileName);
+      fileNameContainer.appendChild(pathElement);
+      fileNameContainer.title = fileName; // フルパスをツールチップで表示
       
       fileHeader.appendChild(toggleIcon);
-      fileHeader.appendChild(fileNameSpan);
+      fileHeader.appendChild(fileNameContainer);
       
       // クリックイベントを追加
       fileHeader.onclick = () => window.StateManager.toggleFileVisibility(sectionId, fileName, fileHeader);
@@ -305,5 +434,7 @@ window.SearchHandlers = {
   jumpTo,
   updateResultView,
   replaceOne,
-  replaceAll
+  replaceAll,
+  formatFilePath,
+  createFilePathElement
 };
