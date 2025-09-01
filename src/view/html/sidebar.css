@@ -86,6 +86,10 @@
   border-radius: 6px;
   padding: 8px;
   background: var(--vscode-sideBar-background, #f8f8f8);
+  /* 枠からはみ出さないように */
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* --- 検索結果リスト --- */
@@ -127,8 +131,36 @@
 }
 
 /* --- 検索結果ヘッダー --- */
-#resultHeader {
+.result-header {
   color: var(--vscode-sideBarSectionHeader-foreground, #333);
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  /* 枠からはみ出さないように */
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.result-header [data-role="resultStatus"] {
+  flex-shrink: 0;
+  font-weight: bold;
+}
+
+.result-header [data-role="focusLine"] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-header [data-role="toggleIcon"] {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* --- フォーカス行表示（1行表示対応） --- */
@@ -139,6 +171,10 @@
   line-height: 1.4;
   min-height: 1.4em;
   padding: 2px 0;
+  /* 枠からはみ出さないように */
+  max-width: 100%;
+  box-sizing: border-box;
+  word-break: break-all;
 }
 
 /* --- 丸いカラーサンプル --- */
