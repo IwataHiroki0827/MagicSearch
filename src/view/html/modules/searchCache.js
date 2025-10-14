@@ -1,17 +1,8 @@
-/**
- * 検索キャッシュ管理モジュール
- * 検索結果のキャッシュ、ハッシュ生成、最適化処理を担当
- */
 
-// 検索結果キャッシュ
 const searchCache = new Map();
 
-// キャッシュ有効期限（5分）
 const CACHE_EXPIRY_TIME = 5 * 60 * 1000;
 
-/**
- * 検索パラメータのハッシュを生成する関数
- */
 function generateSearchHash(sectionId, text, options, rangeMode, rangeStart, rangeEnd, includePattern, excludePattern, tabsOnlyMode) {
   const params = {
     sectionId,
@@ -29,17 +20,11 @@ function generateSearchHash(sectionId, text, options, rangeMode, rangeStart, ran
   return JSON.stringify(params);
 }
 
-/**
- * キャッシュの有効性をチェックする関数
- */
 function isSearchCacheValid(cachedSearch) {
   const age = Date.now() - cachedSearch.timestamp;
   return age <= CACHE_EXPIRY_TIME;
 }
 
-/**
- * 検索結果受信時にキャッシュを更新
- */
 function updateSearchCache(sectionId, searchHash, matches, lines) {
   searchCache.set(sectionId, {
     hash: searchHash,
@@ -48,23 +33,17 @@ function updateSearchCache(sectionId, searchHash, matches, lines) {
     timestamp: Date.now()
   });
   
-  console.log(`★ Search cache updated for section ${sectionId}, ${matches.length} matches`);
+  console.log(`Search cache updated for section ${sectionId}, ${matches.length} matches`);
 }
 
-/**
- * キャッシュを無効化する関数（オプション変更時など）
- */
 function invalidateSearchCache(sectionId) {
   searchCache.delete(sectionId);
-  console.log(`★ Search cache invalidated for section ${sectionId}`);
+  console.log(`Search cache invalidated for section ${sectionId}`);
 }
 
-/**
- * メモリ使用量の最適化（古いキャッシュの定期削除）
- */
 function cleanupOldCache() {
   const now = Date.now();
-  const maxAge = 30 * 60 * 1000; // 30分
+  const maxAge = 30 * 60 * 1000;
   
   for (const [sectionId, cache] of searchCache.entries()) {
     if (now - cache.timestamp > maxAge) {
@@ -74,9 +53,6 @@ function cleanupOldCache() {
   }
 }
 
-/**
- * 最適化された検索関数（検索ボタン・Enterキー専用）
- */
 function optimizedSearch(direction, btn, getSectionIdFromElem, getSectionState, updateResultView, jumpTo, performFullSearch) {
   console.log('Optimized search function called - search only (no navigation)');
   const sectionId = getSectionIdFromElem(btn);
@@ -86,27 +62,20 @@ function optimizedSearch(direction, btn, getSectionIdFromElem, getSectionState, 
   const includePattern = section.querySelector('[data-role="includePattern"]').value;
   const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
   
-  // 検索テキストが空の場合は通常通り処理
   if (!text || text.trim() === '') {
-    // 通常の検索関数を呼び出し（メインモジュールから）
     window.search(direction, btn);
     return;
   }
   
-  // 現在の検索パラメータのハッシュを生成
   const currentHash = generateSearchHash(
     sectionId, text, state.options, state.rangeMode,
     state.rangeStart, state.rangeEnd, includePattern, excludePattern, state.tabsOnlyMode
   );
   
-  // ★ この関数は検索専用になったので、常に通常の検索を実行
-  console.log('★ Performing search (direction-based search removed)');
+  console.log('Performing search (direction-based search removed)');
   performFullSearch(direction, btn, currentHash);
 }
 
-/**
- * 完全な検索を実行し、結果をキャッシュする
- */
 function performFullSearch(direction, btn, searchHash, getSectionIdFromElem, getSectionState) {
   const sectionId = getSectionIdFromElem(btn);
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
@@ -132,7 +101,6 @@ function performFullSearch(direction, btn, searchHash, getSectionIdFromElem, get
     excludePattern: excludePattern.trim(),
     isFilterChange: false,
     tabsOnlyMode: state.tabsOnlyMode,
-    // キャッシュ用のハッシュも送信
     searchHash: searchHash
   };
   
@@ -140,35 +108,27 @@ function performFullSearch(direction, btn, searchHash, getSectionIdFromElem, get
   vscode.postMessage(message);
 }
 
-/**
- * デバッグ用：キャッシュの状態を確認する関数
- */
 function debugCacheState(sectionId) {
   const cache = searchCache.get(sectionId);
   if (cache) {
-    console.log(`★ Cache for section ${sectionId}:`, {
+    console.log(`Cache for section ${sectionId}:`, {
       matches: cache.matches.length,
       hash: cache.hash.substring(0, 50) + '...',
       age: Math.floor((Date.now() - cache.timestamp) / 1000) + 's',
       valid: isSearchCacheValid(cache)
     });
   } else {
-    console.log(`★ No cache found for section ${sectionId}`);
+    console.log(`No cache found for section ${sectionId}`);
   }
 }
 
-/**
- * 手動でキャッシュをクリアする機能（デバッグ用）
- */
 function clearAllCache() {
   searchCache.clear();
-  console.log('★ All search cache cleared');
+  console.log('All search cache cleared');
 }
 
-// 定期的なクリーンアップを設定
-setInterval(cleanupOldCache, 5 * 60 * 1000); // 5分おきに実行
+setInterval(cleanupOldCache, 5 * 60 * 1000);
 
-// エクスポート
 window.SearchCache = {
   generateSearchHash,
   isSearchCacheValid,

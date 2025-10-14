@@ -1,18 +1,31 @@
 import * as vscode from 'vscode';
 import { MagicSearchController } from '../controller/MagicSearchController';
+import { CONFIG } from '../constants/Config';
+import { isSupportedScheme } from '../utils/FileUtils';
 
 /**
  * VSCode エディター関連のイベントハンドラーを管理するクラス
  */
 export class EditorEventHandlers {
+  private static staleFiles = new Set<string>();
+  private static debounceTimers = new Map<string, NodeJS.Timeout>();
   /**
    * アクティブエディター変更時のハンドラー
    */
   static createActiveEditorChangeHandler() {
-    return (editor: vscode.TextEditor | undefined) => {
+    return async (editor: vscode.TextEditor | undefined) => {
       if (!editor) return;
 
       try {
+        const fileName = editor.document.fileName;
+
+        // ファイルが古くなっていたら再検索
+        if (this.staleFiles.has(fileName)) {
+          console.log(`File ${fileName} is stale, refreshing...`);
+          await this.refreshStaleFile(fileName, editor.document);
+          this.staleFiles.delete(fileName);
+        }
+
         // ファイル切り替え時の自動インデックス更新が抑制されている場合はスキップ
         if (MagicSearchController.isSuppressAutoIndexUpdate()) {
           MagicSearchController.applyExistingHighlights(editor);
@@ -62,6 +75,100 @@ export class EditorEventHandlers {
   }
 
   /**
+   * ドキュメント変更時のハンドラー（デバウンス付き）
+   */
+  static createDocumentChangeHandler() {
+    return (event: vscode.TextDocumentChangeEvent) => {
+      const document = event.document;
+
+      // サポート対象外のスキームはスキップ
+      if (!isSupportedScheme(document.uri)) {
+        return;
+      }
+
+      const fileName = document.fileName;
+
+      // 表示中のエディタを探す
+      const visibleEditor = vscode.window.visibleTextEditors.find(
+        editor => editor.document === document
+      );
+
+      if (!visibleEditor) {
+        // 非表示ファイルは無効化フラグを立てる
+        this.staleFiles.add(fileName);
+        console.log(`Marked file as stale: ${fileName}`);
+        return;
+      }
+
+      // 既存のタイマーをクリア
+      const existingTimer = this.debounceTimers.get(fileName);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+
+      // デバウンス処理
+      const timer = setTimeout(async () => {
+        try {
+          console.log(`Updating highlights for file: ${fileName}`);
+          await this.updateHighlightsForFile(document);
+        } catch (error) {
+          console.error(`Error updating highlights for ${fileName}:`, error);
+        } finally {
+          this.debounceTimers.delete(fileName);
+        }
+      }, CONFIG.UI.DOCUMENT_CHANGE_DEBOUNCE);
+
+      this.debounceTimers.set(fileName, timer);
+    };
+  }
+
+  /**
+   * ファイル内のハイライトを更新
+   */
+  private static async updateHighlightsForFile(document: vscode.TextDocument): Promise<void> {
+    const fileName = document.fileName;
+    const allStates = MagicSearchController.getAllSectionStates();
+
+    for (const [sectionId, state] of allStates) {
+      if (state.isSearching) {
+        continue;
+      }
+
+      // 検索パラメータがない場合はスキップ（初回検索前）
+      if (!state.searchParams) {
+        continue;
+      }
+
+      // ファイル内の検索を再実行（マッチが0件でも実行）
+      await MagicSearchController.reSearchInFile(sectionId, document);
+    }
+  }
+
+  /**
+   * 古くなったファイルを再検索
+   */
+  private static async refreshStaleFile(
+    fileName: string,
+    document: vscode.TextDocument
+  ): Promise<void> {
+    const allStates = MagicSearchController.getAllSectionStates();
+
+    for (const [sectionId, state] of allStates) {
+      if (state.isSearching) {
+        continue;
+      }
+
+      // 検索パラメータがない場合はスキップ（初回検索前）
+      if (!state.searchParams) {
+        continue;
+      }
+
+      // ファイル内の検索を再実行（マッチが0件でも実行）
+      await MagicSearchController.reSearchInFile(sectionId, document);
+    }
+  }
+
+  /**
    * セクション状態の更新処理
    */
   private static updateSectionStates(editor: vscode.TextEditor) {
@@ -106,11 +213,15 @@ export class EditorEventHandlers {
     const activeEditorListener = vscode.window.onDidChangeActiveTextEditor(
       this.createActiveEditorChangeHandler()
     );
-    
+
     const visibleEditorsListener = vscode.window.onDidChangeVisibleTextEditors(
       this.createVisibleEditorsChangeHandler()
     );
-    
+
+    const documentChangeListener = vscode.workspace.onDidChangeTextDocument(
+      this.createDocumentChangeHandler()
+    );
+
     const editorCloseListener = vscode.workspace.onDidCloseTextDocument(
       this.createDocumentCloseHandler()
     );
@@ -118,7 +229,10 @@ export class EditorEventHandlers {
     context.subscriptions.push(
       activeEditorListener,
       visibleEditorsListener,
+      documentChangeListener,
       editorCloseListener
     );
+
+    console.log('MagicSearch: All event handlers registered including document change tracking');
   }
 }

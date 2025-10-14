@@ -15,17 +15,11 @@ import {
 } from '../utils/PathResolver';
 import type { WebviewMessage, SearchMessage } from '../types';
 
-/**
- * サイドバーに表示するWebviewビューのプロバイダー
- */
 export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
 
   constructor(private readonly _extensionUri: vscode.Uri) {}
 
-  /**
-   * Webviewが作成されたときに呼び出される
-   */
   resolveWebviewView(view: vscode.WebviewView): void {
     this._view = view;
     view.webview.options = { enableScripts: true };
@@ -39,9 +33,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     }
   }
 
-  /**
-   * 選択テキストで新しいセクションを追加し、検索を実行する
-   */
   public startSearchWithSelection(selectedText: string, color: string): void {
     if (!this._view) {
       console.error('Webview not available');
@@ -55,9 +46,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     });
   }
 
-  /**
-   * メッセージハンドラーを設定
-   */
   private setupMessageHandler(view: vscode.WebviewView): void {
     view.webview.onDidReceiveMessage((msg: WebviewMessage) => {
       console.log('Received message:', JSON.stringify(msg, null, 2));
@@ -66,9 +54,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     });
   }
 
-  /**
-   * メッセージを処理
-   */
   private handleMessage(view: vscode.WebviewView, msg: WebviewMessage): void {
     switch (msg.command) {
       case 'getSelectionRange':
@@ -77,7 +62,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
         }
         break;
       case 'search':
-        // 型安全性を確保するために検証
         if (this.isSearchMessage(msg)) {
           handleSearch(view, msg);
         } else {
@@ -108,9 +92,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     }
   }
 
-  /**
-   * SearchMessage型かどうかを検証
-   */
   private isSearchMessage(msg: WebviewMessage): msg is SearchMessage {
     return msg.command === 'search' && 
            typeof msg.text === 'string' && 
@@ -118,9 +99,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
            typeof msg.sectionId === 'string';
   }
 
-  /**
-   * HTMLを生成
-   */
   private generateHtml(): string | null {
     const pathInfo = resolveHtmlPath(this._extensionUri);
     if (!pathInfo) {
@@ -134,7 +112,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
       const uris = createWebviewUris(this._view?.webview, this._extensionUri, baseDir);
       html = replaceHtmlPaths(html, uris);
 
-      // デバッグログを出力
       logPathResolution(
         htmlPath, 
         baseDir, 
@@ -149,9 +126,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     }
   }
 
-  /**
-   * エラーHTMLを取得
-   */
   private getErrorHtml(): string {
     return `
       <html>

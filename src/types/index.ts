@@ -15,6 +15,12 @@ export interface SectionState {
   color?: string;
   isSearching?: boolean;
   partialResult?: PartialSearchResult;
+  searchParams?: {
+    query: string;
+    caseSensitive?: boolean;
+    word?: boolean;
+    regex?: boolean;
+  };
 }
 
 /**
@@ -23,7 +29,6 @@ export interface SectionState {
 export interface SearchMatch {
   fileName: string;
   range: vscode.Range;
-  lineText?: string;
 }
 
 /**

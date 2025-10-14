@@ -1,11 +1,3 @@
-/**
- * イベントハンドラーモジュール
- * DOM イベント、キーボード入力、ボタンクリックなどのイベント処理を担当
- */
-
-/**
- * 検索オプションボタンのON/OFF切り替え（キャッシュ無効化付き）
- */
 function toggleOption(opt, btn) {
   const sectionId = window.StateManager.getSectionIdFromElem(btn);
   const state = window.StateManager.getSectionState(sectionId);

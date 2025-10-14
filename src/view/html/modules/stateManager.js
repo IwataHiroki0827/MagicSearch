@@ -1,28 +1,13 @@
-/**
- * 状態管理モジュール
- * セクション状態、ファイル表示状態、状態の保存・復元を担当
- */
-
-// セクションごとの状態管理
 const sectionStates = new Map();
 
-// ファイルごとの表示状態管理
 const fileVisibilityStates = new Map();
-
-// セクションID生成用
 let sectionIdSeq = 1;
 
-/**
- * セクションIDを取得
- */
 function getSectionIdFromElem(elem) {
   const section = elem.closest('.section-frame');
   return section ? section.dataset.sectionId : null;
 }
 
-/**
- * セクションの状態を取得（なければ初期化）
- */
 function getSectionState(sectionId) {
   if (!sectionStates.has(sectionId)) {
     sectionStates.set(sectionId, {
@@ -35,25 +20,20 @@ function getSectionState(sectionId) {
       rangeStart: null,
       rangeEnd: null,
       color: '#ffff00',
-      tabsOnlyMode: true,  // デフォルトはタブ表示ファイルのみ
-      resultScrollTop: 0   // ★ 結果リストのスクロール位置を保持
+      tabsOnlyMode: true,
+      resultScrollTop: 0
     });
   }
   return sectionStates.get(sectionId);
 }
 
-/**
- * 状態保存機能
- */
 function saveState() {
   const sectionsArray = [];
   
-  // 現在のセクション情報をDOMから収集
   document.querySelectorAll('.section-frame').forEach(section => {
     const sectionId = section.dataset.sectionId;
     const state = getSectionState(sectionId);
     
-    // DOM から現在の入力値を取得
     const queryInput = section.querySelector('[data-role="query"]');
     const replaceInput = section.querySelector('[data-role="replaceText"]');
     const colorInput = section.querySelector('[data-role="highlightColor"]');
@@ -83,14 +63,10 @@ function saveState() {
     timestamp: Date.now()
   };
   
-  // VSCodeの状態保存APIを使用
   vscode.setState(stateToSave);
   console.log('State saved:', stateToSave);
 }
 
-/**
- * 状態復元機能
- */
 function restoreState() {
   const savedState = vscode.getState();
   if (!savedState || !savedState.sections) {

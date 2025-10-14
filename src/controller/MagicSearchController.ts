@@ -1,14 +1,16 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
 import { getSearchTargetFiles, isSupportedScheme, isBinaryFile } from '../utils/FileUtils';
-import { 
-  createSearchRegex, 
-  searchInText, 
-  sortSearchMatches, 
+import {
+  createSearchRegex,
+  searchInText,
+  sortSearchMatches,
   findOptimalIndex,
   formatSearchError,
-  formatFilePathForDisplay
+  formatFilePathForDisplay,
+  SearchParams
 } from '../utils/SearchUtils';
+import { DecorationCache } from '../utils/DecorationCache';
 import type { 
   SectionState, 
   SearchMatch, 
@@ -17,17 +19,11 @@ import type {
   CancellationCheck 
 } from '../types';
 
-/**
- * 検索処理を担当するコントローラークラス（リファクタリング版）
- */
 export class MagicSearchController {
   private static sectionStates = new Map<string, SectionState>();
   private static suppressAutoIndexUpdate = false;
   private static searchCancellationTokens = new Map<string, vscode.CancellationTokenSource>();
 
-  /**
-   * メインの検索処理
-   */
   public static async search(
     sectionId: string,
     query: string,
@@ -80,27 +76,20 @@ export class MagicSearchController {
     }
   }
 
-  /**
-   * 検索を実行
-   */
   private static async executeSearch(
     editor: vscode.TextEditor,
     options: SearchOptions,
     progressCallback?: ProgressCallback
   ): Promise<void> {
-    // 既存の検索をキャンセル
     this.cancelSearch(options.sectionId);
 
-    // 状態を初期化
     const state = this.initializeSectionState(options.sectionId);
     state.isSearching = true;
 
-    // キャンセレーショントークンを作成
     const cancellationTokenSource = new vscode.CancellationTokenSource();
     this.searchCancellationTokens.set(options.sectionId, cancellationTokenSource);
 
     try {
-      // プログレス表示付きで検索実行
       const matches = await vscode.window.withProgress({
         location: vscode.ProgressLocation.Notification,
         title: `MagicSearch: "${options.query}" を検索中...`,
@@ -126,7 +115,6 @@ export class MagicSearchController {
         );
       });
 
-      // 検索完了後の処理
       await this.handleSearchResults(state, matches, options, editor);
 
     } finally {
@@ -135,9 +123,6 @@ export class MagicSearchController {
     }
   }
 
-  /**
-   * 実際の検索処理
-   */
   private static async performSearch(
     options: SearchOptions,
     document: vscode.TextDocument,
@@ -146,7 +131,6 @@ export class MagicSearchController {
   ): Promise<SearchMatch[]> {
     const searchText = options.text ?? document.getText();
     
-    // 検索対象ファイルを取得
     const uris = await getSearchTargetFiles(
       options.rangeMode,
       options.tabsOnlyMode,
@@ -154,7 +138,6 @@ export class MagicSearchController {
       options.excludePattern
     );
 
-    // 正規表現を作成
     const regex = createSearchRegex({
       query: options.query,
       caseSensitive: options.caseSensitive,
@@ -166,7 +149,6 @@ export class MagicSearchController {
       throw new Error('Invalid regular expression');
     }
 
-    // バッチ処理で検索実行
     const allMatches = await this.searchInBatches(
       uris,
       regex,
@@ -180,9 +162,6 @@ export class MagicSearchController {
     return sortSearchMatches(allMatches);
   }
 
-  /**
-   * バッチ処理で複数ファイルを検索
-   */
   private static async searchInBatches(
     uris: vscode.Uri[],
     regex: RegExp,
@@ -211,7 +190,6 @@ export class MagicSearchController {
       processedFiles += batch.length;
       progressCallback?.(processedFiles, totalFiles);
 
-      // UI更新のための遅延
       if (i % (CONFIG.PERFORMANCE.BATCH_SIZE * 2) === 0) {
         await new Promise(resolve => setImmediate(resolve));
       }
@@ -220,9 +198,6 @@ export class MagicSearchController {
     return result;
   }
 
-  /**
-   * 単一ファイルで検索
-   */
   private static async searchInFile(
     uri: vscode.Uri,
     regex: RegExp,
@@ -239,7 +214,6 @@ export class MagicSearchController {
       let text = doc.getText();
       let baseOffset = 0;
 
-      // 範囲検索の場合の特別処理
       if (options.rangeMode && searchText && options.baseOffset !== undefined && options.baseOffset >= 0 && doc === originalDocument) {
         text = searchText;
         baseOffset = options.baseOffset;
@@ -252,9 +226,6 @@ export class MagicSearchController {
     }
   }
 
-  /**
-   * 検索結果を処理
-   */
   private static async handleSearchResults(
     state: SectionState,
     matches: SearchMatch[],
@@ -263,29 +234,31 @@ export class MagicSearchController {
   ): Promise<void> {
     state.matchPositions = matches;
 
+    // 検索パラメータを保存（再検索用）
+    state.searchParams = {
+      query: options.query,
+      caseSensitive: options.caseSensitive,
+      word: options.word,
+      regex: options.regex
+    };
+
     if (matches.length === 0) {
       state.currentIndex = 0;
       return;
     }
 
-    // 最適なインデックスを決定
     const newIndex = this.calculateOptimalIndex(state, matches, options, editor);
     state.currentIndex = Math.max(0, Math.min(newIndex, matches.length - 1));
 
-    // ハイライトを適用
     setImmediate(() => {
       this.applyHighlightToAllEditors(options.color!, state);
     });
 
-    // 方向指定がある場合のみジャンプと強調表示を実行
     if (options.direction === 'up' || options.direction === 'down') {
       await this.selectAndDecorate(editor, options.color!, state);
     }
   }
 
-  /**
-   * 最適なインデックスを計算
-   */
   private static calculateOptimalIndex(
     state: SectionState,
     matches: SearchMatch[],
@@ -293,7 +266,6 @@ export class MagicSearchController {
     editor: vscode.TextEditor
   ): number {
     if (options.afterReplace && options.replacedIndex !== undefined && options.replacedPosition && options.replacedFileName) {
-      // 置換後の特別な処理
       const index = matches.findIndex(m => {
         if (m.fileName !== options.replacedFileName) return m.fileName > options.replacedFileName!;
         if (m.range.start.line !== options.replacedPosition!.line) return m.range.start.line > options.replacedPosition!.line;
@@ -311,9 +283,6 @@ export class MagicSearchController {
     );
   }
 
-  /**
-   * セクション状態を初期化
-   */
   private static initializeSectionState(sectionId: string): SectionState {
     if (!this.sectionStates.has(sectionId)) {
       this.sectionStates.set(sectionId, {
@@ -325,9 +294,6 @@ export class MagicSearchController {
     return this.sectionStates.get(sectionId)!;
   }
 
-  /**
-   * 検索エラーを処理
-   */
   private static handleSearchError(sectionId: string, error: unknown): void {
     const errorMessage = formatSearchError(error);
     
@@ -344,9 +310,6 @@ export class MagicSearchController {
     }
   }
 
-  /**
-   * 検索をキャンセル
-   */
   public static cancelSearch(sectionId: string): void {
     const cancellationTokenSource = this.searchCancellationTokens.get(sectionId);
     if (cancellationTokenSource) {
@@ -360,35 +323,25 @@ export class MagicSearchController {
     }
   }
 
-  /**
-   * 検索状態を取得
-   */
   public static isSearching(sectionId: string): boolean {
     const state = this.sectionStates.get(sectionId);
     return state?.isSearching ?? false;
   }
 
-  /**
-   * 全エディタにハイライトを適用
-   */
   public static applyHighlightToAllEditors(color: string, state: SectionState): void {
-    // 既存のハイライト装飾を削除
+    // 古いデコレーションをクリア
     if (state.highlightDecoration) {
       vscode.window.visibleTextEditors.forEach(editor => {
         if (state.highlightDecoration) {
           editor.setDecorations(state.highlightDecoration, []);
         }
       });
-      state.highlightDecoration.dispose();
+      // キャッシュから取得する場合は dispose しない
     }
 
-    // 新しいハイライト装飾を作成
-    state.highlightDecoration = vscode.window.createTextEditorDecorationType({
-      backgroundColor: color + '66',
-      borderRadius: '2px',
-    });
+    // キャッシュからデコレーションを取得
+    state.highlightDecoration = DecorationCache.getOrCreateHighlightDecoration(color);
 
-    // 全エディタでハイライトを適用
     vscode.window.visibleTextEditors.forEach(editor => {
       const fileName = editor.document.fileName;
       const ranges = state.matchPositions
@@ -401,45 +354,35 @@ export class MagicSearchController {
     });
   }
 
-  /**
-   * 選択・強調表示
-   */
   public static async selectAndDecorate(editor: vscode.TextEditor, color: string, state: SectionState): Promise<void> {
     const currentMatch = state.matchPositions[state.currentIndex];
     if (!currentMatch) return;
 
-    // 現在のマッチのファイルがアクティブエディタと異なる場合はファイルを開く
     if (editor.document.fileName !== currentMatch.fileName) {
       this.suppressAutoIndexUpdate = true;
       const doc = await vscode.workspace.openTextDocument(currentMatch.fileName);
       editor = await vscode.window.showTextDocument(doc, { preview: false });
-      
+
       setTimeout(() => {
         this.suppressAutoIndexUpdate = false;
       }, CONFIG.UI.INDEX_UPDATE_SUPPRESS_TIME);
     }
 
-    // 既存の現在マッチ装飾を削除
+    // 古いデコレーションをクリア
     if (state.currentDecoration) {
       vscode.window.visibleTextEditors.forEach(ed => {
         ed.setDecorations(state.currentDecoration!, []);
       });
-      state.currentDecoration.dispose();
+      // キャッシュから取得する場合は dispose しない
     }
 
-    // 新しい現在マッチ装飾を作成
-    state.currentDecoration = vscode.window.createTextEditorDecorationType({
-      backgroundColor: color + '99',
-      border: '2px solid orange',
-      borderRadius: '2px',
-    });
+    // キャッシュからデコレーションを取得
+    state.currentDecoration = DecorationCache.getOrCreateCurrentDecoration(color);
 
-    // アクティブエディタでの選択とスクロール
     const currentRange = currentMatch.range;
     editor.selection = new vscode.Selection(currentRange.start, currentRange.end);
     editor.revealRange(currentRange, vscode.TextEditorRevealType.InCenter);
 
-    // 全エディタで現在マッチの装飾を適用
     vscode.window.visibleTextEditors.forEach(ed => {
       if (ed.document.fileName === currentMatch.fileName && state.currentDecoration) {
         ed.setDecorations(state.currentDecoration, [currentRange]);
@@ -447,30 +390,18 @@ export class MagicSearchController {
     });
   }
 
-  /**
-   * 自動インデックス更新抑制フラグの状態を取得
-   */
   public static isSuppressAutoIndexUpdate(): boolean {
     return this.suppressAutoIndexUpdate;
   }
 
-  /**
-   * セクション状態を取得
-   */
   public static getSectionState(sectionId: string): SectionState | undefined {
     return this.sectionStates.get(sectionId);
   }
 
-  /**
-   * すべてのセクション状態を取得
-   */
   public static getAllSectionStates(): Map<string, SectionState> {
     return this.sectionStates;
   }
 
-  /**
-   * 指定位置にジャンプ
-   */
   public static async jumpTo(sectionId: string, index: number, color: string): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor) return;
@@ -482,21 +413,17 @@ export class MagicSearchController {
     await this.selectAndDecorate(editor, color, state);
   }
 
-  /**
-   * 指定セクションのハイライトを解除
-   */
   public static clearHighlight(sectionId: string): void {
     const state = this.sectionStates.get(sectionId);
     if (!state) return;
 
-    // 全エディタからハイライトを削除
     if (state.highlightDecoration) {
       vscode.window.visibleTextEditors.forEach(editor => {
         if (state.highlightDecoration) {
           editor.setDecorations(state.highlightDecoration, []);
         }
       });
-      state.highlightDecoration.dispose();
+      // キャッシュから取得したデコレーションなので dispose しない
     }
 
     if (state.currentDecoration) {
@@ -505,15 +432,12 @@ export class MagicSearchController {
           editor.setDecorations(state.currentDecoration, []);
         }
       });
-      state.currentDecoration.dispose();
+      // キャッシュから取得したデコレーションなので dispose しない
     }
 
     this.sectionStates.delete(sectionId);
   }
 
-  /**
-   * 新規エディタが開かれた時に既存のハイライトを適用
-   */
   public static applyExistingHighlights(editor: vscode.TextEditor): void {
     for (const [, state] of this.sectionStates) {
       if (state.highlightDecoration && state.matchPositions) {
@@ -526,7 +450,6 @@ export class MagicSearchController {
           editor.setDecorations(state.highlightDecoration, ranges);
         }
 
-        // 現在のマッチの装飾も適用
         if (state.currentDecoration && state.matchPositions[state.currentIndex]) {
           const currentMatch = state.matchPositions[state.currentIndex];
           if (currentMatch.fileName === fileName && state.currentDecoration) {
@@ -535,5 +458,87 @@ export class MagicSearchController {
         }
       }
     }
+  }
+
+  /**
+   * 特定ファイル内の検索を再実行
+   */
+  public static async reSearchInFile(
+    sectionId: string,
+    document: vscode.TextDocument
+  ): Promise<void> {
+    const state = this.getSectionState(sectionId);
+    if (!state || state.isSearching) {
+      return;
+    }
+
+    // 検索パラメータがない場合はスキップ（初回検索前）
+    if (!state.searchParams) {
+      return;
+    }
+
+    const fileName = document.fileName;
+    const oldMatches = state.matchPositions.filter(m => m.fileName === fileName);
+
+    console.log(`[reSearchInFile] Re-searching in ${fileName} for section ${sectionId}`);
+
+    const searchQuery = this.extractQueryFromState(state);
+
+    if (!searchQuery) {
+      console.warn(`[reSearchInFile] Cannot extract search query for section ${sectionId}`);
+      return;
+    }
+
+    try {
+      // ファイル内のマッチを再検索
+      const regex = createSearchRegex(searchQuery);
+      if (!regex) {
+        return;
+      }
+
+      const text = document.getText();
+      const newFileMatches = searchInText(text, regex, document, 0);
+
+      // 他のファイルのマッチと結合
+      const otherMatches = state.matchPositions.filter(m => m.fileName !== fileName);
+      state.matchPositions = [...otherMatches, ...newFileMatches];
+
+      // ソート
+      state.matchPositions = sortSearchMatches(state.matchPositions);
+
+      // 現在のインデックスを調整
+      if (state.matchPositions.length > 0) {
+        state.currentIndex = Math.min(state.currentIndex, state.matchPositions.length - 1);
+      } else {
+        state.currentIndex = 0;
+      }
+
+      // ハイライトを再適用
+      if (state.color) {
+        this.applyHighlightToAllEditors(state.color, state);
+      }
+
+      console.log(
+        `[reSearchInFile] Updated ${fileName}: ${oldMatches.length} -> ${newFileMatches.length} matches`
+      );
+    } catch (error) {
+      console.error(`[reSearchInFile] Error re-searching in ${fileName}:`, error);
+    }
+  }
+
+  /**
+   * セクション状態から検索クエリを抽出
+   */
+  private static extractQueryFromState(state: SectionState): SearchParams | null {
+    if (!state.searchParams) {
+      return null;
+    }
+
+    return {
+      query: state.searchParams.query,
+      caseSensitive: state.searchParams.caseSensitive,
+      word: state.searchParams.word,
+      regex: state.searchParams.regex
+    };
   }
 }

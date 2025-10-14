@@ -3,12 +3,7 @@ import { MagicSearchController } from '../../controller/MagicSearchController';
 import { isSupportedScheme, isBinaryFile } from '../../utils/FileUtils';
 import type { SearchMessage, ShowResultsMessage, WebviewMessage } from '../../types';
 
-/**
- * 検索コマンドを受け取り、最適化された検索を実行し、
- * 検索結果をWebview側に送信する（リファクタリング版）
- */
 export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage | WebviewMessage): Promise<void> {
-  // 型ガードを使用して適切な型にキャスト
   if (!isSearchMessage(msg)) {
     console.error('Invalid search message format:', msg);
     return;
@@ -28,35 +23,30 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
     return;
   }
 
-  // ファイルサポートチェック
   if (!isSupportedScheme(document.uri)) {
-    sendErrorResult(view, searchMsg.sectionId, 'サポートされていないファイルタイプです');
+    sendErrorResult(view, searchMsg.sectionId, 'Unsupported file type');
     return;
   }
 
   if (isBinaryFile(document.uri)) {
-    sendErrorResult(view, searchMsg.sectionId, 'バイナリファイルでは検索できません');
+    sendErrorResult(view, searchMsg.sectionId, 'Cannot search in binary files');
     return;
   }
 
   console.log('Searching in file:', document.uri.fsPath);
 
-  // 検索ワードが空の場合はリセット
   if (!searchMsg.text?.trim()) {
     MagicSearchController.clearHighlight(searchMsg.sectionId);
     sendEmptyResult(view, searchMsg.sectionId);
     return;
   }
 
-  // 既に検索中の場合はキャンセル
   if (MagicSearchController.isSearching(searchMsg.sectionId)) {
     MagicSearchController.cancelSearch(searchMsg.sectionId);
   }
 
-  // 検索テキストを準備
   const { text, baseOffset } = prepareSearchText(document, searchMsg);
 
-  // プログレス報告のコールバック
   const progressCallback = (processed: number, total: number) => {
     view.webview.postMessage({
       command: 'searchProgress',
@@ -67,14 +57,12 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
     });
   };
 
-  // 検索開始をWebviewに通知
   view.webview.postMessage({
     command: 'searchStarted',
     sectionId: searchMsg.sectionId
   });
 
   try {
-    // 検索実行
     await MagicSearchController.search(
       searchMsg.sectionId,
       searchMsg.text,
@@ -97,7 +85,6 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
       progressCallback
     );
 
-    // 検索完了後の処理
     await handleSearchCompletion(view, searchMsg);
 
   } catch (error) {
@@ -105,9 +92,6 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
   }
 }
 
-/**
- * SearchMessage型かどうかを検証する型ガード
- */
 function isSearchMessage(msg: WebviewMessage): msg is SearchMessage {
   return msg.command === 'search' && 
          typeof msg.text === 'string' && 
@@ -115,9 +99,6 @@ function isSearchMessage(msg: WebviewMessage): msg is SearchMessage {
          typeof msg.sectionId === 'string';
 }
 
-/**
- * 検索テキストを準備
- */
 function prepareSearchText(document: vscode.TextDocument, msg: SearchMessage): { text: string; baseOffset: number } {
   let text = document.getText();
   let baseOffset = 0;
@@ -136,37 +117,29 @@ function prepareSearchText(document: vscode.TextDocument, msg: SearchMessage): {
   return { text, baseOffset };
 }
 
-/**
- * 検索完了後の処理
- */
 async function handleSearchCompletion(view: vscode.WebviewView, msg: SearchMessage): Promise<void> {
   const state = MagicSearchController.getSectionState(msg.sectionId);
   if (state) {
     state.color = msg.color;
   }
 
-  // 検索完了をWebviewに通知
   view.webview.postMessage({
     command: 'searchCompleted',
     sectionId: msg.sectionId
   });
 
-  // 検索結果が0件の場合
   if (!state?.matchPositions || state.matchPositions.length === 0) {
     MagicSearchController.clearHighlight(msg.sectionId);
     sendEmptyResult(view, msg.sectionId);
     return;
   }
 
-  // 検索結果を変換
   const { matches, lines } = await convertSearchResults(state);
 
-  // 他のセクションのハイライトも適用（非同期）
   setImmediate(() => {
     applyOtherSectionHighlights(msg.sectionId);
   });
 
-  // 結果をWebviewに送信
   const resultMessage: ShowResultsMessage = {
     command: 'showResults',
     sectionId: msg.sectionId,
@@ -178,15 +151,12 @@ async function handleSearchCompletion(view: vscode.WebviewView, msg: SearchMessa
     })),
     currentIndex: state.currentIndex,
     lines,
-    searchHash: msg.text // 検索ハッシュとして使用
+    searchHash: msg.text
   };
 
   view.webview.postMessage(resultMessage);
 }
 
-/**
- * 検索結果を変換
- */
 async function convertSearchResults(state: any): Promise<{ matches: any[]; lines: string[] }> {
   const matches = state.matchPositions || [];
   const lines: string[] = [];
@@ -197,31 +167,23 @@ async function convertSearchResults(state: any): Promise<{ matches: any[]; lines
       continue;
     }
 
-    // 既に取得済みの行テキストを使用
-    if (match.lineText !== undefined) {
-      lines.push(match.lineText);
-    } else {
-      // フォールバック: 必要時のみファイルを再オープン
-      try {
-        const doc = await vscode.workspace.openTextDocument(match.fileName);
-        const lineNum = match.range.start.line;
-        if (lineNum >= 0 && lineNum < doc.lineCount) {
-          lines.push(doc.lineAt(lineNum).text);
-        } else {
-          lines.push('');
-        }
-      } catch {
+    // lineTextは削除されたため、必要時に動的に取得
+    try {
+      const doc = await vscode.workspace.openTextDocument(match.fileName);
+      const lineNum = match.range.start.line;
+      if (lineNum >= 0 && lineNum < doc.lineCount) {
+        lines.push(doc.lineAt(lineNum).text);
+      } else {
         lines.push('');
       }
+    } catch {
+      lines.push('');
     }
   }
 
   return { matches, lines };
 }
 
-/**
- * 他のセクションのハイライトを適用
- */
 function applyOtherSectionHighlights(currentSectionId: string): void {
   const allStates = MagicSearchController.getAllSectionStates();
   for (const [sectionId, sectionState] of allStates.entries()) {
@@ -232,9 +194,6 @@ function applyOtherSectionHighlights(currentSectionId: string): void {
   }
 }
 
-/**
- * エラー結果を送信
- */
 function sendErrorResult(view: vscode.WebviewView, sectionId: string, error: string): void {
   view.webview.postMessage({
     command: 'showResults',
@@ -246,9 +205,6 @@ function sendErrorResult(view: vscode.WebviewView, sectionId: string, error: str
   });
 }
 
-/**
- * 空の結果を送信
- */
 function sendEmptyResult(view: vscode.WebviewView, sectionId: string): void {
   view.webview.postMessage({
     command: 'showResults',
@@ -259,9 +215,6 @@ function sendEmptyResult(view: vscode.WebviewView, sectionId: string): void {
   });
 }
 
-/**
- * 検索エラーを処理
- */
 function handleSearchError(view: vscode.WebviewView, sectionId: string, error: unknown): void {
   console.error('Search error:', error);
 
@@ -271,5 +224,5 @@ function handleSearchError(view: vscode.WebviewView, sectionId: string, error: u
     error: error instanceof Error ? error.message : 'Unknown error'
   });
 
-  sendErrorResult(view, sectionId, '検索中にエラーが発生しました');
+  sendErrorResult(view, sectionId, 'An error occurred during search');
 }

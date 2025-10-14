@@ -2,10 +2,6 @@ import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import type { WebviewMessage } from '../../types';
 
-/**
- * 検索結果リストで選択されたインデックスの位置にエディタをジャンプし、
- * 選択・強調表示を行い、Webview側にも最新の検索結果状態を送信する
- */
 export async function handleJumpTo(view: vscode.WebviewView, msg: WebviewMessage): Promise<void> {
   if (!msg.sectionId || typeof msg.index !== 'number' || !msg.color) {
     console.error('Invalid jumpTo message:', msg);
@@ -21,7 +17,6 @@ export async function handleJumpTo(view: vscode.WebviewView, msg: WebviewMessage
   const match = state.matchPositions[msg.index];
 
   try {
-    // ファイルを開く（必要な場合）
     let editorToDecorate = vscode.window.activeTextEditor;
     if (!editorToDecorate || editorToDecorate.document.fileName !== match.fileName) {
       const doc = await vscode.workspace.openTextDocument(match.fileName);
@@ -34,24 +29,18 @@ export async function handleJumpTo(view: vscode.WebviewView, msg: WebviewMessage
       return;
     }
 
-    // ジャンプと強調表示を実行
     await MagicSearchController.jumpTo(msg.sectionId, msg.index, msg.color);
 
-    // 全セクション分のハイライトを全エディタに適用
     applyAllSectionHighlights(msg.color);
 
-    // 検索結果を更新してWebviewに送信
     await sendUpdatedResults(view, msg.sectionId, state);
 
   } catch (error) {
     console.error('Error in handleJumpTo:', error);
-    vscode.window.showErrorMessage(`ジャンプに失敗しました: ${error}`);
+    vscode.window.showErrorMessage(`Jump failed: ${error}`);
   }
 }
 
-/**
- * 全セクションのハイライトを適用
- */
 function applyAllSectionHighlights(currentColor: string): void {
   const allStates = MagicSearchController.getAllSectionStates();
   if (!allStates) return;
@@ -64,16 +53,11 @@ function applyAllSectionHighlights(currentColor: string): void {
   }
 }
 
-/**
- * 更新された結果をWebviewに送信
- */
 async function sendUpdatedResults(view: vscode.WebviewView, sectionId: string, state: any): Promise<void> {
   try {
-    // 各マッチごとに行内容を取得
     const lines: string[] = [];
     for (const match of state.matchPositions) {
       try {
-        // 既に行テキストが取得済みの場合は使用
         if (match.lineText !== undefined) {
           lines.push(match.lineText);
         } else {

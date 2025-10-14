@@ -3,7 +3,7 @@
   "displayName": "MagicSearch",
   "description": "multi search and highlight tool for VSCode",
   "version": "0.0.2",
-  "icon": "media/MagicSearchIcon2.png",
+  "icon": "media/MagicSearchIcon.png",
   "engines": {
     "vscode": "^1.102.0"
   },
