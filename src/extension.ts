@@ -5,6 +5,7 @@ import { createStartSearchCommand } from './commands/StartSearchCommand';
 import { EditorEventHandlers } from './events/EditorEventHandlers';
 import { CONFIG } from './constants/Config';
 import { DecorationCache } from './utils/DecorationCache';
+import { Console } from 'console';
 
 let sidebarViewProvider: MagicSearchSidebarView;
 

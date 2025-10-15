@@ -23,6 +23,16 @@ export class MagicSearchController {
   private static sectionStates = new Map<string, SectionState>();
   private static suppressAutoIndexUpdate = false;
   private static searchCancellationTokens = new Map<string, vscode.CancellationTokenSource>();
+  private static webviewUpdateCallback?: (sectionId: string, state: SectionState) => void;
+
+  /**
+   * Webview更新コールバックを登録
+   */
+  public static setWebviewUpdateCallback(
+    callback: (sectionId: string, state: SectionState) => void
+  ): void {
+    this.webviewUpdateCallback = callback;
+  }
 
   public static async search(
     sectionId: string,
@@ -521,6 +531,11 @@ export class MagicSearchController {
       console.log(
         `[reSearchInFile] Updated ${fileName}: ${oldMatches.length} -> ${newFileMatches.length} matches`
       );
+
+      // Webviewに通知（マッチ数が変化した場合のみ）
+      if (oldMatches.length !== newFileMatches.length && this.webviewUpdateCallback) {
+        this.webviewUpdateCallback(sectionId, state);
+      }
     } catch (error) {
       console.error(`[reSearchInFile] Error re-searching in ${fileName}:`, error);
     }

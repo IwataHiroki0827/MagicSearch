@@ -40,6 +40,11 @@ function setupMessageHandlers() {
       }
     }
 
+    // リアルタイム更新：差分のみ更新
+    if (msg.command === 'updateResults') {
+      handleIncrementalUpdate(msg.sectionId, msg.matches, msg.totalMatches, msg.currentIndex, msg.lines);
+    }
+
     if (msg.command === 'search') {
       const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
       if (section) {
@@ -69,6 +74,41 @@ function setupMessageHandlers() {
       }
     }
   });
+}
+
+/**
+ * リアルタイム検索による差分更新を処理
+ * メモリ効率を重視し、既存のDOMを再利用
+ */
+function handleIncrementalUpdate(sectionId, matches, totalMatches, currentIndex, lines) {
+  const state = window.StateManager.getSectionState(sectionId);
+  if (!state) {
+    console.warn(`State not found for section: ${sectionId}`);
+    return;
+  }
+
+  // マッチ数が変化していない場合はスキップ
+  const oldMatchCount = state.matches ? state.matches.length : 0;
+  if (oldMatchCount === totalMatches) {
+    return;
+  }
+
+  console.log(`[IncrementalUpdate] ${sectionId}: ${oldMatchCount} -> ${totalMatches} matches`);
+
+  // 状態を更新
+  if (matches) {
+    state.matches = matches;
+  }
+  if (lines) {
+    state.lines = lines;
+  }
+  state.currentIndex = currentIndex || 0;
+
+  // キャッシュを無効化（変更があったため）
+  window.SearchCache.invalidateSearchCache(sectionId);
+
+  // 結果表示を更新
+  window.SearchHandlers.updateResultView(sectionId);
 }
 
 /**
@@ -133,5 +173,6 @@ function addSectionWithSelectedText(selectedText, color) {
 // エクスポート
 window.MessageHandlers = {
   setupMessageHandlers,
-  addSectionWithSelectedText
+  addSectionWithSelectedText,
+  handleIncrementalUpdate
 };
