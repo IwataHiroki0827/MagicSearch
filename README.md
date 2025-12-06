@@ -1,144 +1,133 @@
 # MagicSearch
 
-**VSCode用の高機能マルチ検索・ハイライトツール**
+**Advanced Multi-Search & Highlight Tool for VSCode**
 
-複数の検索条件を同時に実行し、それぞれ異なる色でハイライト表示できる検索拡張機能です。
+A powerful search extension that enables multiple simultaneous searches with color-coded highlighting for each search pattern.
 
-## ✨ 主な機能
+## ✨ Key Features
 
-### 🔍 マルチ検索
-- **複数の検索条件**を同時実行
-- **異なる色**で各検索条件をハイライト
-- **リアルタイム検索**: ファイル編集時に検索結果を自動更新
-- **高速レスポンス**とメモリ効率の最適化
+### 🔍 Multi-Search
+- **Multiple search patterns** running simultaneously
+- **Unique colors** for each search pattern
+- **Real-time search**: Auto-update results during file editing
+- **Fast response** with optimized memory efficiency
 
-### 🎯 クイック検索
-- **右クリック検索**: テキスト選択→右クリック→「Start Magic Search」
-- **コマンドパレット**: `Ctrl+Shift+P` → 「MagicSearch: Start Magic Search」
-- **自動セクション追加**と即座に検索開始
+### 🎯 Quick Search
+- **Context menu search**: Select text → Right-click → "Start Magic Search"
+- **Command palette**: `Ctrl+Shift+P` → "MagicSearch: Start Magic Search"
+- **Auto-section creation** with instant search execution
 
-### 🎨 ハイライト機能
-- **カスタム色設定**: 各検索条件に任意の色を指定
-- **全ファイル対応**: 開いているすべてのファイルでハイライト
-- **状態保持**: タブ切り替え後も検索状態を維持
-- **自動更新**: コード編集中もハイライトと検索結果をリアルタイム更新
+### 🎨 Highlight Features
+- **Custom colors**: Assign any color to each search pattern
+- **All files supported**: Highlights across all open files
+- **State persistence**: Search state maintained after tab switching
+- **Auto-update**: Real-time highlight and result updates during code editing
 
-### 🔄 置換機能
-- **一件置換**: 現在フォーカスの単語を置換
-- **全件置換**: 検索結果をすべて一括置換
-- **ファイル横断**: 複数ファイルでの一括置換
+### 🔄 Replace Features
+- **Single replace**: Replace current focused occurrence
+- **Replace all**: Batch replace all matches
+- **Cross-file**: Bulk replacement across multiple files
 
-## 🚀 使い方
+## 🚀 How to Use
 
-### 基本的な検索
-1. サイドバーの**MagicSearch**アイコンをクリック
-2. 検索ボックスに検索したい文字列を入力
-3. **🔍ボタン**または**Enter**キーで検索実行
-4. **↑↓ボタン**で検索結果間を移動
+### Basic Search
+1. Click the **MagicSearch** icon in the sidebar
+2. Enter search text in the search box
+3. Press **🔍 button** or **Enter** key to execute search
+4. Use **↑↓ buttons** to navigate between results
 
-### 右クリック検索（推奨）
-1. エディタ上で**テキストを選択**
-2. **右クリック**→「**Start Magic Search**」
-3. 新しいセクションが追加され、即座に検索開始
-4. ランダムな色でハイライト表示
+### Context Menu Search (Recommended)
+1. **Select text** in the editor
+2. **Right-click** → "**Start Magic Search**"
+3. New section is added and search starts immediately
+4. Text is highlighted with a random color
 
-### マルチ検索
-1. **＋ボタン**で新しい検索セクションを追加
-2. 各セクションで異なる検索条件を設定
-3. 異なる色でそれぞれハイライト表示
+### Multi-Search
+1. Click **+ button** to add new search section
+2. Set different search patterns for each section
+3. Each pattern is highlighted with a different color
 
-### 置換操作
-1. **⮟ボタン**で置換UIを表示
-2. 置換テキストを入力
-3. **一件置換**または**全件置換**を実行
+### Replace Operations
+1. Click **⮟ button** to show replace UI
+2. Enter replacement text
+3. Execute **single replace** or **replace all**
 
-## 🔧 検索オプション
+## 🔧 Search Options
 
-| ボタン | 機能 | 説明 |
-|--------|------|------|
-| **Aa** | Case Sensitive | 大文字小文字を区別 |
-| **[ab]** | Whole Word | 単語境界での完全一致 |
-| **.*** | Regular Expression | 正規表現での検索 |
-| **▼** | Replace | 置換機能 |
-| **三** | Range Search | 選択範囲内での検索 |
-| **📄** | Tabs Only | タブ表示ファイルのみで検索（高速） |
-| **🌐** | Project Mode | プロジェクト全体で検索 |
+| Button | Feature | Description |
+|--------|---------|-------------|
+| **Aa** | Case Sensitive | Match case exactly |
+| **[ab]** | Whole Word | Match whole words only |
+| **.*** | Regular Expression | Use regex patterns |
+| **▼** | Replace | Enable replace mode |
+| **三** | Range Search | Search within selection |
+| **📄** | Tabs Only | Search only in opened tabs (faster) |
+| **🌐** | Project Mode | Search entire project |
 
-## 📁 ファイルフィルタリング
+## 📁 File Filtering
 
-### Include/Exclude パターン
-- **Include**: `*.ts,*.js` - 特定のファイルのみ検索
-- **Exclude**: `node_modules,dist` - 特定のファイル/フォルダを除外
-- **Enterキー**でフィルターを適用
+### Include/Exclude Patterns
+- **Include**: `*.ts,*.js` - Search specific files only
+- **Exclude**: `node_modules,dist` - Exclude specific files/folders
+- Press **Enter** to apply filters
 
-### 推奨パターン
+### Recommended Patterns
 ```
 Include: *.ts,*.tsx,*.js,*.jsx
 Exclude: node_modules,dist,build,coverage,.git
 ```
 
-## 🔄 リアルタイム検索
+## 🔄 Real-time Search
 
-MagicSearchは、ファイル編集中に検索結果を**自動的に更新**します。
+MagicSearch **automatically updates** search results during file editing.
 
-### 動作例
-1. 「break」というキーワードで検索実行
-2. エディタで新しく「break」を追加
-3. **自動的に検索結果が更新**され、新しい行がハイライト表示
+### Example
+1. Execute search for "break" keyword
+2. Add new "break" in the editor
+3. **Search results update automatically** and new line is highlighted
 
-### 特徴
-- **デバウンス処理**: 500ms待機して無駄な検索を削減
-- **メモリ効率**: 変更があったファイルのみ再検索
-- **バックグラウンド動作**: 編集作業を妨げない軽量設計
+### Features
+- **Debounce processing**: 500ms wait to reduce unnecessary searches
+- **Memory efficient**: Re-search only modified files
+- **Background operation**: Lightweight design that doesn't interfere with editing
 
-## ⌨️ キーボードショートカット
+## ⌨️ Keyboard Shortcuts
 
-- **Enter**: 検索実行（ハイライトのみ）
-- **置換ボックスでEnter**: 一件置換を実行
-- **フィルターボックスでEnter**: フィルターを適用して検索
+- **Enter**: Execute search (highlight only)
+- **Enter in replace box**: Execute single replace
+- **Enter in filter box**: Apply filter and search
 
-## 🎯 よくある使用シーン
+## 🎯 Common Use Cases
 
-### コードレビュー
-- 変数や関数名を選択して右クリック検索
-- 複数の要素を同時に色分けでハイライト
+### Code Review
+- Select variable/function name and right-click search
+- Highlight multiple elements with color coding
 
-### デバッグ作業
-- エラーメッセージを選択して関連箇所を特定
-- ログレベルを同時検索
+### Debugging
+- Select error message to identify related locations
+- Search multiple log levels simultaneously
 
-### リファクタリング
-- 変更対象の要素を検索して影響範囲を確認
-- 一括置換で効率的な名前変更
+### Refactoring
+- Search target elements to check impact scope
+- Efficient renaming with bulk replace
 
-### API探索
-- メソッド名を選択して使用箇所を確認
-- ライブラリの機能を横断検索
+### API Exploration
+- Select method name to find usage locations
+- Cross-search library features
 
-## 💡 パフォーマンスのコツ
+## 💡 Performance Tips
 
-### リアルタイム検索の最適化
-- **デバウンス**: ファイル編集後500ms待機してから再検索
-- **差分更新**: マッチ数が変化した場合のみUI更新
-- **ドキュメントキャッシュ**: 同じファイルの重複読み込みを回避
-- **バッチ処理**: 複数ファイルを効率的に並列処理
+### Real-time Search Optimization
+- **Debounce**: Wait 500ms after file edit before re-searching
+- **Differential updates**: Update UI only when match count changes
+- **Document cache**: Avoid duplicate file reads
+- **Batch processing**: Efficiently process multiple files in parallel
 
-### 大規模プロジェクト
-- **📄タブファイルのみ**モードを使用（デフォルト）
-- **Include/Exclude**パターンを積極活用
-- リアルタイム検索は開いているファイルのみ対象
-
-### 推奨設定
-- **小規模**（<500ファイル）: 🌐プロジェクト全体でOK
-- **中規模**（500-2,000ファイル）: 📄タブのみ + Excludeパターン
-- **大規模**（>2,000ファイル）: 📄タブのみ + Include/Exclude両方
-
-## 🔗 インストール
-
-1. VSCodeの拡張機能マーケットプレースで「**MagicSearch**」を検索
-2. **インストール**をクリック
-3. VSCodeを再起動（必要に応じて）
+### Large Projects
+- Use **📄 Tabs Only** mode (default)
+- Actively use **Include/Exclude** patterns
+- Real-time search targets only opened files
 
 ---
 
-**MagicSearchで効率的な検索体験を！** 🚀
+**Enjoy efficient searching with MagicSearch!** 🚀
