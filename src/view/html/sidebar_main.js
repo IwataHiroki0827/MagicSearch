@@ -3,8 +3,11 @@ const vscode = acquireVsCodeApi();
 
 document.addEventListener('DOMContentLoaded', () => {
   console.log('DOM Content Loaded - Initializing MagicSearch');
-  
+
   window.MessageHandlers.setupMessageHandlers();
+
+  // Extension側にWebView準備完了を通知
+  vscode.postMessage({ command: 'webviewReady' });
   
   const restored = window.StateManager.restoreState();
   

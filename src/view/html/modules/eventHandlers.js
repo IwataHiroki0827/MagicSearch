@@ -12,6 +12,13 @@ function toggleOption(opt, btn) {
   // ★ キャッシュを無効化
   window.SearchCache.invalidateSearchCache(sectionId);
   window.StateManager.saveState(); // 状態保存
+
+  // 既に検索テキストが入力されている場合は再検索を実行
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const queryInput = section.querySelector('[data-role="query"]');
+  if (queryInput && queryInput.value.trim()) {
+    window.SearchHandlers.search(undefined, btn);
+  }
 }
 
 /**

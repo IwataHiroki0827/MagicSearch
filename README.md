@@ -93,9 +93,15 @@ MagicSearch **automatically updates** search results during file editing.
 
 ## ⌨️ Keyboard Shortcuts
 
-- **Enter**: Execute search (highlight only)
-- **Enter in replace box**: Execute single replace
-- **Enter in filter box**: Apply filter and search
+| Shortcut | Action |
+|----------|--------|
+| **Alt+Shift+M** | Start Magic Search with selected text |
+| **Enter** | Execute search (highlight only) |
+| **Enter in replace box** | Execute single replace |
+| **Enter in filter box** | Apply filter and search |
+
+### Customizing Shortcuts
+Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magic Search" to customize the keybinding.
 
 ## 🎯 Common Use Cases
 

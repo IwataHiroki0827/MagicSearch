@@ -5,6 +5,10 @@
   "version": "0.0.4",
   "icon": "media/MagicSearchIcon.png",
   "publisher": "Roki",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR_USERNAME/magicsearch.git"
+  },
   "engines": {
     "vscode": "^1.102.0"
   },
@@ -51,7 +55,15 @@
           "type": "webview"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "command": "magicsearch.startSearch",
+        "key": "alt+shift+m",
+        "mac": "alt+shift+m",
+        "when": "editorTextFocus && editorHasSelection"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run package",

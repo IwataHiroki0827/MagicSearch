@@ -18,12 +18,22 @@ import type { WebviewMessage, SearchMessage, SectionState } from '../types';
 
 export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
+  private _webviewReady: boolean = false;
+  private _pendingSearch?: { selectedText: string; color: string };
 
   constructor(private readonly _extensionUri: vscode.Uri) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this._view = view;
     view.webview.options = { enableScripts: true };
+
+    // 可視性変更の監視
+    view.onDidChangeVisibility(() => {
+      if (!view.visible) {
+        console.log('Webview became invisible, resetting ready flag');
+        this._webviewReady = false;
+      }
+    });
 
     const html = this.generateHtml();
     if (html) {
@@ -41,7 +51,16 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
       return;
     }
 
-    this._view.webview.postMessage({
+    if (this._webviewReady) {
+      this.sendSearchMessage(selectedText, color);
+    } else {
+      console.log('Webview not ready, queueing search');
+      this._pendingSearch = { selectedText, color };
+    }
+  }
+
+  private sendSearchMessage(selectedText: string, color: string): void {
+    this._view?.webview.postMessage({
       command: 'addSectionWithSearch',
       selectedText,
       color
@@ -88,6 +107,15 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
         view.webview.postMessage({
           command: 'restoreState'
         });
+        break;
+      case 'webviewReady':
+        console.log('Webview ready signal received');
+        this._webviewReady = true;
+        if (this._pendingSearch) {
+          const { selectedText, color } = this._pendingSearch;
+          this._pendingSearch = undefined;
+          this.sendSearchMessage(selectedText, color);
+        }
         break;
       default:
         console.warn('Unknown message command:', msg.command);
