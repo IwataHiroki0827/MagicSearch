@@ -17,7 +17,12 @@ export function createSearchRegex(params: SearchParams): RegExp | null {
   const { query, caseSensitive, word, regex } = params;
 
   let flags = 'g';
-  if (!caseSensitive) flags += 'i';
+  // 正規表現モードでは、caseSensitiveオプションがオンの場合のみ大文字小文字を区別
+  // 正規表現モードでcaseSensitiveがオフ（デフォルト）の場合は、ユーザーのパターンをそのまま使用
+  // 通常モードでは、caseSensitiveがオフの場合は大文字小文字を無視
+  if (!regex && !caseSensitive) {
+    flags += 'i';
+  }
   if (regex) flags += 'm';
 
   let pattern = query;
@@ -106,46 +111,46 @@ export function formatSearchError(error: unknown): string {
 
 export function formatFilePathForDisplay(fullPath: string): string {
   if (!fullPath) return '';
-  
+
   const normalizedPath = fullPath.replace(/\\/g, '/');
-  
+
   const fileName = normalizedPath.split('/').pop() || '';
-  
+
   const workspaceFolders = vscode.workspace.workspaceFolders;
   if (workspaceFolders && workspaceFolders.length > 0) {
     for (const folder of workspaceFolders) {
       const workspaceRoot = folder.uri.fsPath.replace(/\\/g, '/');
       if (normalizedPath.startsWith(workspaceRoot)) {
         const relativePath = normalizedPath.substring(workspaceRoot.length + 1);
-        
+
         if (fileName === relativePath) {
           return fileName;
         }
-        
+
         return `${fileName} (${relativePath})`;
       }
     }
   }
-  
+
   const patterns = [
     /.*[\/]([^\/]+[\/]src[\/].*)/,
     /.*[\/]([^\/]+[\/](?:lib|app|components|modules|pages|views)[\/].*)/,
     /.*[\/]([^\/]+[\/][^\/]+\.(?:ts|js|tsx|jsx|vue|html|css|scss|json)$)/,
     /.*[\/]([^\/]+[\/].*)/
   ];
-  
+
   for (const pattern of patterns) {
     const match = normalizedPath.match(pattern);
     if (match && match[1]) {
       const relativePath = match[1];
-      
+
       if (fileName === relativePath) {
         return fileName;
       }
-      
+
       return `${fileName} (${relativePath})`;
     }
   }
-  
+
   return fileName;
 }

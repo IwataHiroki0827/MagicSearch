@@ -11,12 +11,12 @@ import {
   SearchParams
 } from '../utils/SearchUtils';
 import { DecorationCache } from '../utils/DecorationCache';
-import type { 
-  SectionState, 
-  SearchMatch, 
-  SearchOptions, 
-  ProgressCallback, 
-  CancellationCheck 
+import type {
+  SectionState,
+  SearchMatch,
+  SearchOptions,
+  ProgressCallback,
+  CancellationCheck
 } from '../types';
 
 export class MagicSearchController {
@@ -140,7 +140,7 @@ export class MagicSearchController {
     progressCallback?: ProgressCallback
   ): Promise<SearchMatch[]> {
     const searchText = options.text ?? document.getText();
-    
+
     const uris = await getSearchTargetFiles(
       options.rangeMode,
       options.tabsOnlyMode,
@@ -190,9 +190,9 @@ export class MagicSearchController {
 
       const batch = uris.slice(i, i + CONFIG.PERFORMANCE.BATCH_SIZE);
       const batchPromises = batch.map(uri => this.searchInFile(uri, regex, options, searchText, document));
-      
+
       const batchResults = await Promise.all(batchPromises);
-      
+
       for (const fileMatches of batchResults) {
         result.push(...fileMatches);
       }
@@ -306,7 +306,7 @@ export class MagicSearchController {
 
   private static handleSearchError(sectionId: string, error: unknown): void {
     const errorMessage = formatSearchError(error);
-    
+
     if (error instanceof vscode.CancellationError) {
       console.log('Search cancelled');
     } else {
@@ -415,15 +415,15 @@ export class MagicSearchController {
   public static async jumpTo(sectionId: string, index: number, color: string): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor) return;
-    
+
     const state = this.getSectionState(sectionId);
     if (!state || !state.matchPositions[index]) return;
-    
+
     state.currentIndex = index;
     await this.selectAndDecorate(editor, color, state);
   }
 
-  public static clearHighlight(sectionId: string): void {
+  public static clearHighlight(sectionId: string, deleteState: boolean = true): void {
     const state = this.sectionStates.get(sectionId);
     if (!state) return;
 
@@ -445,7 +445,14 @@ export class MagicSearchController {
       // キャッシュから取得したデコレーションなので dispose しない
     }
 
-    this.sectionStates.delete(sectionId);
+    // マッチ0件時はハイライトクリアのみで状態を保持（リアルタイム検索のため）
+    if (deleteState) {
+      this.sectionStates.delete(sectionId);
+    } else {
+      // 状態は保持するが、マッチ位置はクリア
+      state.matchPositions = [];
+      state.currentIndex = 0;
+    }
   }
 
   public static applyExistingHighlights(editor: vscode.TextEditor): void {

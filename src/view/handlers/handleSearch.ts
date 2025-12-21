@@ -93,8 +93,8 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
 }
 
 function isSearchMessage(msg: WebviewMessage): msg is SearchMessage {
-  return msg.command === 'search' && 
-         typeof msg.text === 'string' && 
+  return msg.command === 'search' &&
+         typeof msg.text === 'string' &&
          typeof msg.color === 'string' &&
          typeof msg.sectionId === 'string';
 }
@@ -129,7 +129,7 @@ async function handleSearchCompletion(view: vscode.WebviewView, msg: SearchMessa
   });
 
   if (!state?.matchPositions || state.matchPositions.length === 0) {
-    MagicSearchController.clearHighlight(msg.sectionId);
+    MagicSearchController.clearHighlight(msg.sectionId, false);
     sendEmptyResult(view, msg.sectionId);
     return;
   }
