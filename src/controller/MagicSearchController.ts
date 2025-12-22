@@ -296,6 +296,7 @@ export class MagicSearchController {
   private static initializeSectionState(sectionId: string): SectionState {
     if (!this.sectionStates.has(sectionId)) {
       this.sectionStates.set(sectionId, {
+        sectionId,
         matchPositions: [],
         currentIndex: 0,
         isSearching: false
@@ -339,18 +340,18 @@ export class MagicSearchController {
   }
 
   public static applyHighlightToAllEditors(color: string, state: SectionState): void {
-    // 古いデコレーションをクリア
-    if (state.highlightDecoration) {
+    // 色が変更された場合、古いデコレーションをクリア（disposeはDecorationCacheが行う）
+    if (state.color !== color && state.highlightDecoration) {
       vscode.window.visibleTextEditors.forEach(editor => {
         if (state.highlightDecoration) {
           editor.setDecorations(state.highlightDecoration, []);
         }
       });
-      // キャッシュから取得する場合は dispose しない
     }
 
-    // キャッシュからデコレーションを取得
-    state.highlightDecoration = DecorationCache.getOrCreateHighlightDecoration(color);
+    // セクションIDごとにデコレーションを取得または作成（色変更時は自動的に再作成）
+    state.highlightDecoration = DecorationCache.getOrCreateHighlightDecoration(state.sectionId, color);
+    state.color = color;
 
     vscode.window.visibleTextEditors.forEach(editor => {
       const fileName = editor.document.fileName;
@@ -383,11 +384,10 @@ export class MagicSearchController {
       vscode.window.visibleTextEditors.forEach(ed => {
         ed.setDecorations(state.currentDecoration!, []);
       });
-      // キャッシュから取得する場合は dispose しない
     }
 
-    // キャッシュからデコレーションを取得
-    state.currentDecoration = DecorationCache.getOrCreateCurrentDecoration(color);
+    // セクションIDごとにデコレーションを取得または作成
+    state.currentDecoration = DecorationCache.getOrCreateCurrentDecoration(state.sectionId, color);
 
     const currentRange = currentMatch.range;
     editor.selection = new vscode.Selection(currentRange.start, currentRange.end);
@@ -433,7 +433,6 @@ export class MagicSearchController {
           editor.setDecorations(state.highlightDecoration, []);
         }
       });
-      // キャッシュから取得したデコレーションなので dispose しない
     }
 
     if (state.currentDecoration) {
@@ -442,11 +441,12 @@ export class MagicSearchController {
           editor.setDecorations(state.currentDecoration, []);
         }
       });
-      // キャッシュから取得したデコレーションなので dispose しない
     }
 
     // マッチ0件時はハイライトクリアのみで状態を保持（リアルタイム検索のため）
     if (deleteState) {
+      // セクション削除時はDecorationCacheからも削除してdispose
+      DecorationCache.removeSection(sectionId);
       this.sectionStates.delete(sectionId);
     } else {
       // 状態は保持するが、マッチ位置はクリア

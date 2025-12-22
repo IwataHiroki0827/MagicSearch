@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
  * セクション状態の型定義
  */
 export interface SectionState {
+  sectionId: string;
   matchPositions: SearchMatch[];
   currentIndex: number;
   currentDecoration?: vscode.TextEditorDecorationType;

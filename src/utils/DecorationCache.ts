@@ -1,48 +1,103 @@
 import * as vscode from 'vscode';
 
 /**
+ * セクションごとのデコレーション情報
+ */
+interface SectionDecorationInfo {
+  decoration: vscode.TextEditorDecorationType;
+  color: string;
+}
+
+/**
  * デコレーションのキャッシュ管理クラス
- * 同じ色のデコレーションを再利用してメモリを節約
+ * セクションIDごとにデコレーションを管理（同じ色でも別セクションは別管理）
  */
 export class DecorationCache {
-  private static highlightCache = new Map<string, vscode.TextEditorDecorationType>();
-  private static currentCache = new Map<string, vscode.TextEditorDecorationType>();
+  // セクションID -> デコレーション情報 のマッピング
+  private static highlightCache = new Map<string, SectionDecorationInfo>();
+  private static currentCache = new Map<string, SectionDecorationInfo>();
 
   /**
-   * ハイライト用のデコレーションを取得（キャッシュから再利用）
+   * セクション用のハイライトデコレーションを取得または作成
+   * 色が変わった場合は古いデコレーションを破棄して新規作成
+   * @param sectionId セクションID
+   * @param color ハイライト色
    */
-  static getOrCreateHighlightDecoration(color: string): vscode.TextEditorDecorationType {
-    const cacheKey = `highlight_${color}`;
+  static getOrCreateHighlightDecoration(sectionId: string, color: string): vscode.TextEditorDecorationType {
+    const existing = this.highlightCache.get(sectionId);
 
-    if (!this.highlightCache.has(cacheKey)) {
-      const decoration = vscode.window.createTextEditorDecorationType({
-        backgroundColor: color + '66',
-        borderRadius: '2px'
-      });
-      this.highlightCache.set(cacheKey, decoration);
-      console.log(`[DecorationCache] Created new highlight decoration for color: ${color}`);
+    // 既存のデコレーションがあり、色が同じならそのまま返す
+    if (existing && existing.color === color) {
+      return existing.decoration;
     }
 
-    return this.highlightCache.get(cacheKey)!;
+    // 色が変わった場合は古いデコレーションを破棄
+    if (existing) {
+      existing.decoration.dispose();
+      console.log(`[DecorationCache] Disposing old highlight decoration for section: ${sectionId}, old color: ${existing.color}`);
+    }
+
+    // 新しいデコレーションを作成
+    const decoration = vscode.window.createTextEditorDecorationType({
+      backgroundColor: color + '66',
+      borderRadius: '2px'
+    });
+    this.highlightCache.set(sectionId, { decoration, color });
+    console.log(`[DecorationCache] Created new highlight decoration for section: ${sectionId}, color: ${color}`);
+
+    return decoration;
   }
 
   /**
-   * 現在フォーカス用のデコレーションを取得（キャッシュから再利用）
+   * セクション用の現在フォーカスデコレーションを取得または作成
+   * 色が変わった場合は古いデコレーションを破棄して新規作成
+   * @param sectionId セクションID
+   * @param color ハイライト色
    */
-  static getOrCreateCurrentDecoration(color: string): vscode.TextEditorDecorationType {
-    const cacheKey = `current_${color}`;
+  static getOrCreateCurrentDecoration(sectionId: string, color: string): vscode.TextEditorDecorationType {
+    const existing = this.currentCache.get(sectionId);
 
-    if (!this.currentCache.has(cacheKey)) {
-      const decoration = vscode.window.createTextEditorDecorationType({
-        backgroundColor: color + '99',
-        border: '2px solid orange',
-        borderRadius: '2px'
-      });
-      this.currentCache.set(cacheKey, decoration);
-      console.log(`[DecorationCache] Created new current decoration for color: ${color}`);
+    // 既存のデコレーションがあり、色が同じならそのまま返す
+    if (existing && existing.color === color) {
+      return existing.decoration;
     }
 
-    return this.currentCache.get(cacheKey)!;
+    // 色が変わった場合は古いデコレーションを破棄
+    if (existing) {
+      existing.decoration.dispose();
+      console.log(`[DecorationCache] Disposing old current decoration for section: ${sectionId}, old color: ${existing.color}`);
+    }
+
+    // 新しいデコレーションを作成
+    const decoration = vscode.window.createTextEditorDecorationType({
+      backgroundColor: color + '99',
+      border: '2px solid orange',
+      borderRadius: '2px'
+    });
+    this.currentCache.set(sectionId, { decoration, color });
+    console.log(`[DecorationCache] Created new current decoration for section: ${sectionId}, color: ${color}`);
+
+    return decoration;
+  }
+
+  /**
+   * 特定のセクションのキャッシュを削除
+   * @param sectionId セクションID
+   */
+  static removeSection(sectionId: string): void {
+    const highlightInfo = this.highlightCache.get(sectionId);
+    if (highlightInfo) {
+      highlightInfo.decoration.dispose();
+      this.highlightCache.delete(sectionId);
+      console.log(`[DecorationCache] Removed highlight decoration for section: ${sectionId}`);
+    }
+
+    const currentInfo = this.currentCache.get(sectionId);
+    if (currentInfo) {
+      currentInfo.decoration.dispose();
+      this.currentCache.delete(sectionId);
+      console.log(`[DecorationCache] Removed current decoration for section: ${sectionId}`);
+    }
   }
 
   /**
@@ -51,35 +106,15 @@ export class DecorationCache {
   static clearAll(): void {
     console.log('[DecorationCache] Clearing all decoration caches');
 
-    for (const decoration of this.highlightCache.values()) {
-      decoration.dispose();
+    for (const info of this.highlightCache.values()) {
+      info.decoration.dispose();
     }
     this.highlightCache.clear();
 
-    for (const decoration of this.currentCache.values()) {
-      decoration.dispose();
+    for (const info of this.currentCache.values()) {
+      info.decoration.dispose();
     }
     this.currentCache.clear();
-  }
-
-  /**
-   * 特定の色のキャッシュを削除
-   */
-  static removeColor(color: string): void {
-    const highlightKey = `highlight_${color}`;
-    const currentKey = `current_${color}`;
-
-    const highlightDecoration = this.highlightCache.get(highlightKey);
-    if (highlightDecoration) {
-      highlightDecoration.dispose();
-      this.highlightCache.delete(highlightKey);
-    }
-
-    const currentDecoration = this.currentCache.get(currentKey);
-    if (currentDecoration) {
-      currentDecoration.dispose();
-      this.currentCache.delete(currentKey);
-    }
   }
 
   /**
