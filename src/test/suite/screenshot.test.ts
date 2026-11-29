@@ -17,15 +17,18 @@ const enabled = !!process.env.MAGICSEARCH_SHOT;
     await closeAllEditors();
     const file = fixturePath(path.join('shot', 'searchController.ts'));
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    // 単体で型エラーが出ない中身にする(赤い波線が写らないように)
     fs.writeFileSync(file, [
-      "import { createSearchRegex, SearchResult } from './search';",
+      'type SearchResult = { line: number; text: string };',
       '',
       'export class SearchController {',
       '  private results: SearchResult[] = [];',
       '',
-      '  async search(query: string): Promise<SearchResult[]> {',
-      '    const regex = createSearchRegex(query);',
-      '    this.results = await this.runSearch(regex);',
+      '  search(lines: string[], query: string): SearchResult[] {',
+      "    const regex = new RegExp(query, 'i');",
+      '    this.results = lines',
+      '      .map((text, line) => ({ line, text }))',
+      '      .filter(r => regex.test(r.text));',
       '    return this.results;',
       '  }',
       '',
@@ -52,6 +55,10 @@ const enabled = !!process.env.MAGICSEARCH_SHOT;
     await select(6, 'regex');
     await vscode.window.showTextDocument(doc);
     editor.selection = new vscode.Selection(0, 0, 0, 0);
+    // 本筋と関係ない Chat のパネルと、前のテストの通知を写さない
+    await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');
+    await vscode.commands.executeCommand('notifications.clearAll');
+    await sleep(500);
 
     const ready = path.resolve(__dirname, '..', '..', '..', 'out', 'shot-ready');
     fs.writeFileSync(ready, String(Date.now()), 'utf-8');

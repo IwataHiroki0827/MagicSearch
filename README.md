@@ -4,9 +4,13 @@
 
 A powerful search extension that enables multiple simultaneous searches with color-coded highlighting for each search pattern.
 
-![MagicSearch sidebar with two search sections: "search" (case sensitive, 2 results, 2nd selected) and "results" (green highlight, replace box open, 3 results)](docs/images/sidebar-dark.png)
+![MagicSearch in VS Code: two search sections, "results" in green and "regex" in red, highlighted at the same time in the editor, each with its match count and a list of matching lines](docs/images/magicsearch-in-vscode.png)
 
 The sidebar follows your color theme, including high contrast themes, and works in narrow sidebars.
+
+| Dark (replace box open) | High contrast | Light, narrow sidebar |
+| --- | --- | --- |
+| ![Sidebar in a dark theme with the replace box open](docs/images/sidebar-dark.png) | ![Sidebar in a high contrast theme](docs/images/sidebar-hc.png) | ![Sidebar in a light theme at 260px width](docs/images/sidebar-light-narrow.png) |
 
 ## ✨ Key Features
 

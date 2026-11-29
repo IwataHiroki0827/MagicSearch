@@ -51,6 +51,13 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 
 型検査は `npx tsc -p . --noEmit`、lint は `npm run lint`。
 
+`npm test` には、環境変数で動く条件付きのテストが 2 つある(普段は飛ばす)。
+
+| 環境変数 | 中身 |
+|---|---|
+| `MAGICSEARCH_PERF=1`(`MAGICSEARCH_PERF_LABEL`・`_RUNS`・`_RUN_TIMEOUT_MS`) | `perf.test.ts`。2000 ファイルのプロジェクト全体の検索と、1 ファイル 5000 件での移動を測り、`out/perf-<label>.json` と 10 秒ごとの様子 `out/perf-<label>.timeline.jsonl` に書く。main の版と比べるときは、main の worktree にこのファイルと `helpers.ts` を写して同じ条件で回す |
+| `MAGICSEARCH_SHOT=1`(`MAGICSEARCH_SHOT_HOLD_MS`) | `screenshot.test.ts`。本物の拡張のコマンドで 2 語を検索した場面を作り、`out/shot-ready` を置いて止まる。その間に外からウィンドウを撮る(README の `docs/images/magicsearch-in-vscode.png`) |
+
 ## Webview のプレビュー
 
 `node scripts/build-webview-preview.js` で、サイドバーの画面を VS Code を起動せずにブラウザで開けるページを
