@@ -23,7 +23,9 @@ function copyDir(src, dest) {
 
 console.log('Copying HTML and JavaScript files to dist...');
 
-// HTMLディレクトリをコピー
+// コピー先を一度消してからコピーする。消さないと、src から消したファイル(以前の searchCache.js など)が
+// dist に残り、VSIX に入ってしまう
+fs.rmSync('dist/src/view/html', { recursive: true, force: true });
 copyDir('src/view/html', 'dist/src/view/html');
 
 console.log('Copy completed successfully!');
