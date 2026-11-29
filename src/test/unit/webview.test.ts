@@ -110,8 +110,86 @@ suite('Webview: セクション', () => {
     assert.strictEqual(msg.regex, false);
   });
 
-  test('右クリック検索(addSectionWithSearch)で、新しいセクションを作って検索する', async () => {
+  test('右クリック検索は、使っていない空のセクションがあればそこで検索する(セクションを足さない)', async () => {
     sb = loadSidebar();
+    sb.receive({ command: 'addSectionWithSearch', selectedText: 'hello', color: '#ff0080' });
+    await new Promise(r => setTimeout(r, 200));
+    assert.strictEqual(sb.sections().length, 1);
+    const s1 = sb.sections()[0];
+    assert.strictEqual(sb.q(s1, 'query').value, 'hello');
+    assert.strictEqual(sb.q(s1, 'highlightColor').value, '#ff0080');
+    assert.ok(sb.posted.some(m => m.command === 'search' && m.text === 'hello' && m.sectionId === 'section-1'));
+  });
+
+  test('右クリック検索は、オプションや include を設定したセクションを空でも使わない', async () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    sb.q(s1, 'caseBtn').click();
+    sb.receive({ command: 'addSectionWithSearch', selectedText: 'hello', color: '#ff0080' });
+    await new Promise(r => setTimeout(r, 200));
+    assert.strictEqual(sb.sections().length, 2);
+    assert.strictEqual(sb.q(sb.sections()[1], 'query').value, 'hello');
+  });
+
+  test('検索欄の Enter: 1 回目は検索、結果が出たら Enter で次・Shift+Enter で前、語を変えたら検索し直す', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    const query = sb.q(s1, 'query');
+    const enter = (shiftKey = false) =>
+      query.dispatchEvent(new sb.win.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true }));
+    const searches = () => sb.posted.filter(m => m.command === 'search').length;
+    const lastJump = () => sb.posted.filter(m => m.command === 'jumpTo').at(-1)?.index;
+
+    query.value = 'foo';
+    enter();
+    assert.strictEqual(searches(), 1);
+    assert.strictEqual(lastJump(), undefined, '1 回目の Enter では移動しない');
+    sb.receive({
+      command: 'showResults', sectionId: 'section-1', currentIndex: 0,
+      matches: [0, 1, 2].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
+      lines: ['foo 0', 'foo 1', 'foo 2'],
+    });
+
+    enter();
+    assert.strictEqual(searches(), 1, '同じ語の Enter は検索し直さない');
+    assert.strictEqual(lastJump(), 1);
+    enter(true);
+    assert.strictEqual(lastJump(), 0);
+    enter(true);
+    assert.strictEqual(lastJump(), 2, '先頭から前へ戻ると末尾へ');
+
+    query.value = 'bar';
+    enter();
+    assert.strictEqual(searches(), 2, '語を変えた後の Enter は検索する');
+
+    // オプションを変えると検索し直すので、次の Enter は移動になる
+    sb.receive({
+      command: 'showResults', sectionId: 'section-1', currentIndex: 0,
+      matches: [0, 1].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
+      lines: ['bar 0', 'bar 1'],
+    });
+    sb.q(s1, 'caseBtn').click();
+    assert.strictEqual(searches(), 3);
+    enter();
+    assert.strictEqual(searches(), 3);
+  });
+
+  test('+ で足したセクションの既定の色は、テーマの検索の色の色相でいちばん鮮やかな色', () => {
+    sb = loadSidebar();
+    const vivid = sb.win.EventHandlers.toVividColor;
+    assert.strictEqual(vivid('#ea5c00'), '#ff6400');
+    assert.strictEqual(vivid('#623315'), '#ff6300');
+    assert.strictEqual(vivid('#515c6a'), '#0070ff');
+    assert.strictEqual(vivid('#808080'), '#ff0000', '灰色はピッカーの既定と同じ赤');
+    assert.strictEqual(vivid('#ffff00'), '#ffff00');
+    sb.win.document.documentElement.style.setProperty('--vscode-editor-findMatchHighlightBackground', 'rgba(98, 51, 21, 0.6)');
+    sb.doc.querySelector<HTMLElement>('.add-section-btn')!.click();
+    assert.strictEqual(sb.q(sb.sections()[1], 'highlightColor').value, '#ff6300');
+  });
+
+  test('右クリック検索(addSectionWithSearch)で、使っているセクションの後ろに新しいセクションを作って検索する', async () => {
+    sb = loadSidebar();
+    sb.q(sb.sections()[0], 'query').value = 'used';
     sb.receive({ command: 'addSectionWithSearch', selectedText: 'hello', color: '#ff0080' });
     await new Promise(r => setTimeout(r, 200));
     const s2 = sb.sections()[1];
