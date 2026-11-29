@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
-import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile, isProjectSearchTarget } from '../utils/FileUtils';
+import {
+  getSearchTargetFiles, getOpenTabUris, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile, isProjectSearchTarget
+} from '../utils/FileUtils';
 import {
   createSearchRegex,
   searchInText,
@@ -109,11 +111,7 @@ export class MagicSearchController {
       return;
     }
     this.pendingReSearch.delete(sectionId);
-    for (const doc of docs) {
-      if (!doc.isClosed) {
-        await this.reSearchInFile(sectionId, doc);
-      }
-    }
+    await this.reSearchDocuments(sectionId, [...docs]);
   }
 
   private static async executeSearch(
@@ -740,6 +738,17 @@ export class MagicSearchController {
     sectionId: string,
     document: vscode.TextDocument
   ): Promise<void> {
+    await this.reSearchDocuments(sectionId, [document]);
+  }
+
+  /**
+   * 複数の文書を、前回と同じ検索語・オプション・対象で検索し直す。結果の差し替え・描き直し・画面への通知は 1 回だけ。
+   * 全置換や複数ファイルの取り消しで、見えていない文書が一度にたくさん変わったときに使う
+   */
+  public static async reSearchDocuments(
+    sectionId: string,
+    documents: readonly vscode.TextDocument[]
+  ): Promise<void> {
     const state = this.getSectionState(sectionId);
     if (!state) {
       return;
@@ -747,11 +756,11 @@ export class MagicSearchController {
     // 最初の検索の途中は searchParams がまだ無いので、それより先に見る
     if (state.isSearching) {
       const pending = this.pendingReSearch.get(sectionId) ?? new Set<vscode.TextDocument>();
-      pending.add(document);
+      documents.forEach(d => pending.add(d));
       this.pendingReSearch.set(sectionId, pending);
       return;
     }
-    if (!state.searchParams || !this.isInSearchScope(state, document)) {
+    if (!state.searchParams) {
       return;
     }
 
@@ -760,22 +769,36 @@ export class MagicSearchController {
       if (!regex) {
         return;
       }
-      const byFile = new Map([[document.fileName, this.searchOpenDocument(state, regex, document)]]);
+      const tabUris = state.scope?.tabsOnlyMode ? new Set(getOpenTabUris().map(u => u.toString())) : undefined;
+      const byFile = new Map<string, SearchMatch[]>();
+      for (const document of documents) {
+        if (!document.isClosed && this.isInSearchScope(state, document, tabUris)) {
+          byFile.set(document.fileName, this.searchOpenDocument(state, regex, document));
+        }
+      }
+      if (byFile.size === 0) {
+        return;
+      }
       const changed = this.replaceFileMatches(state, byFile);
       this.afterFileMatchesUpdated(sectionId, state, changed);
     } catch (error) {
-      console.error(`[reSearchInFile] Error re-searching in ${document.fileName}:`, error);
+      console.error('[reSearchDocuments] Error re-searching:', error);
     }
   }
 
-  /** 前回の検索の対象に入る文書か(範囲検索は範囲を選んだファイル、プロジェクト全体は最初の検索と同じ絞り込み) */
-  private static isInSearchScope(state: SectionState, document: vscode.TextDocument): boolean {
+  /**
+   * 前回の検索の対象に入る文書か。範囲検索は範囲を選んだファイル、タブのみはタブで開いている文書
+   * (全置換が裏で開いただけの文書は入れない)、プロジェクト全体は最初の検索と同じ絞り込み
+   */
+  private static isInSearchScope(state: SectionState, document: vscode.TextDocument, tabUris?: Set<string>): boolean {
     const scope = state.scope;
     if (scope?.range) {
       return scope.range.fileName === document.fileName;
     }
     if (scope?.tabsOnlyMode) {
-      return true;
+      // 一致が既にある文書は、タブを閉じた後でも結果を今の中身に合わせる
+      return !tabUris || tabUris.has(document.uri.toString()) ||
+        state.matchPositions.some(m => m.fileName === document.fileName);
     }
     return !isBinaryFile(document.uri) && isProjectSearchTarget(document.uri) &&
       filterByPatterns([document.fileName], f => f, scope?.includePattern, scope?.excludePattern).length > 0;

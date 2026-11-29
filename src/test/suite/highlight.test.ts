@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { handleSearch } from '../../view/handlers/handleSearch';
 import { handleJumpTo } from '../../view/handlers/handleJumpTo';
 import { handleReplaceOne } from '../../view/handlers/handleReplaceOne';
+import { handleReplaceAll } from '../../view/handlers/handleReplaceAll';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import { EditorEventHandlers } from '../../events/EditorEventHandlers';
 import { DecorationSink } from '../../utils/DecorationRenderer';
@@ -167,5 +168,38 @@ suite('ハイライトと今の位置の同期', () => {
     await handleReplaceOne(fv.view, { command: 'replaceOne', sectionId: 's1', replaceText: 'dog', index: 2 });
     assert.strictEqual(doc.getText(), 'cat\ncat\ndog\n');
     await doc.save();
+  });
+
+  test('全置換を取り消すと、開いていない(見えていない)ファイルの一致も結果に戻る', async () => {
+    const shown = writeTempFile('undo-shown.txt', 'cat one\n');
+    const hidden = writeTempFile('undo-hidden.txt', 'x\ncat two\n');
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(shown));
+    const fv = createFakeView();
+    const project = searchMsg('s1', 'cat', { tabsOnlyMode: false, includePattern: 'undo-' });
+    await handleSearch(fv.view, project);
+    assert.strictEqual((await fv.waitFor(isResults('s1'))).matches.length, 2);
+
+    await handleReplaceAll(fv.view, { command: 'replaceAll', sectionId: 's1', replaceText: 'dog' });
+    // 全置換の後、画面は同じ条件で検索し直す(0 件)
+    fv.clear();
+    await handleSearch(fv.view, project);
+    assert.strictEqual((await fv.waitFor(isResults('s1'))).matches.length, 0);
+
+    const updates: string[][] = [];
+    MagicSearchController.setWebviewUpdateCallback((_id, st) => {
+      updates.push(st.matchPositions.map(m => m.fileName));
+    });
+    // 複数ファイルの取り消しと同じく、見えていない文書を含む 2 つの文書を一度に戻す
+    const docHidden = vscode.workspace.textDocuments.find(d => d.fileName === hidden)!;
+    assert.ok(!vscode.window.visibleTextEditors.some(e => e.document === docHidden), '前提: 見えていない');
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(vscode.Uri.file(shown), new vscode.Range(0, 0, 0, 3), 'cat');
+    edit.replace(docHidden.uri, new vscode.Range(1, 0, 1, 3), 'cat');
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    await sleep(700);
+
+    const state = MagicSearchController.getSectionState('s1')!;
+    assert.deepStrictEqual(state.matchPositions.map(m => m.fileName).sort(), [hidden, shown].sort());
+    assert.strictEqual(updates.length, 1, '一度に変わった文書は、まとめて 1 回で画面に知らせる');
   });
 });

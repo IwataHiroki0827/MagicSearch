@@ -7,27 +7,19 @@ import { isSupportedScheme } from '../utils/FileUtils';
  * VSCode エディター関連のイベントハンドラーを管理するクラス
  */
 export class EditorEventHandlers {
-  private static staleFiles = new Set<string>();
-  private static debounceTimers = new Map<string, NodeJS.Timeout>();
+  /** 編集されて、まだ検索し直していない文書(見えていない文書も含む) */
+  private static pendingDocuments = new Set<vscode.TextDocument>();
+  private static debounceTimer: NodeJS.Timeout | undefined;
+
   /**
    * アクティブエディター変更時のハンドラー
    */
   static createActiveEditorChangeHandler() {
-    return async (editor: vscode.TextEditor | undefined) => {
+    return (editor: vscode.TextEditor | undefined) => {
       if (!editor) {
         return;
       }
-
       try {
-        const fileName = editor.document.fileName;
-
-        // ファイルが古くなっていたら再検索
-        if (this.staleFiles.has(fileName)) {
-          console.log(`File ${fileName} is stale, refreshing...`);
-          await this.refreshStaleFile(fileName, editor.document);
-          this.staleFiles.delete(fileName);
-        }
-
         // 既存のハイライトを新しいエディタに適用する。
         // 「今の位置」は変えない(変えると画面の表示とずれ、1 件置換が別の箇所を置換していた)
         MagicSearchController.applyExistingHighlights(editor);
@@ -55,127 +47,70 @@ export class EditorEventHandlers {
   }
 
   /**
-   * ドキュメント閉じる時のハンドラー
-   */
-  static createDocumentCloseHandler() {
-    return (document: vscode.TextDocument) => {
-      try {
-        console.log(`Document closed: ${document.fileName}`);
-        // 必要に応じて追加のクリーンアップ処理
-      } catch (error) {
-        console.error('Error in document close handler:', error);
-      }
-    };
-  }
-
-  /**
-   * ドキュメント変更時のハンドラー（デバウンス付き）
+   * ドキュメント変更時のハンドラー(デバウンス付き)。
+   * 見えていない文書の編集(全置換・複数ファイルの取り消し・ほかの拡張の編集)も検索し直す。
+   * 以前は見えていない文書を「表示したときに検索し直す」印だけ付けていたので、
+   * 全置換を Ctrl+Z で戻しても、開いていないファイルの一致が結果に戻らなかった
    */
   static createDocumentChangeHandler() {
     return (event: vscode.TextDocumentChangeEvent) => {
       const document = event.document;
-
-      // サポート対象外のスキームはスキップ
-      if (!isSupportedScheme(document.uri)) {
+      if (!isSupportedScheme(document.uri) || event.contentChanges.length === 0) {
         return;
       }
-
-      const fileName = document.fileName;
 
       // 範囲検索の範囲は、デバウンスを待たずに編集のたびにずらす
       MagicSearchController.adjustRangesForChanges(document, event.contentChanges);
 
-      // 表示中のエディタを探す
-      const visibleEditor = vscode.window.visibleTextEditors.find(
-        editor => editor.document === document
-      );
-
-      if (!visibleEditor) {
-        // 非表示ファイルは無効化フラグを立てる
-        this.staleFiles.add(fileName);
-        console.log(`Marked file as stale: ${fileName}`);
-        return;
+      // 1 つのタイマーでまとめる。全置換で何千もの文書が一度に変わっても、検索し直しと描き直しは 1 回で済む
+      this.pendingDocuments.add(document);
+      if (this.debounceTimer) {
+        clearTimeout(this.debounceTimer);
       }
-
-      // 既存のタイマーをクリア
-      const existingTimer = this.debounceTimers.get(fileName);
-      if (existingTimer) {
-        clearTimeout(existingTimer);
-      }
-
-      // デバウンス処理
-      const timer = setTimeout(async () => {
-        try {
-          console.log(`Updating highlights for file: ${fileName}`);
-          await this.updateHighlightsForFile(document);
-        } catch (error) {
-          console.error(`Error updating highlights for ${fileName}:`, error);
-        } finally {
-          this.debounceTimers.delete(fileName);
-        }
+      this.debounceTimer = setTimeout(() => {
+        this.debounceTimer = undefined;
+        const documents = [...this.pendingDocuments];
+        this.pendingDocuments.clear();
+        this.reSearchDocuments(documents).catch(error => {
+          console.error('Error re-searching edited documents:', error);
+        });
       }, CONFIG.UI.DOCUMENT_CHANGE_DEBOUNCE);
-
-      this.debounceTimers.set(fileName, timer);
     };
   }
 
-  /**
-   * ファイル内のハイライトを更新
-   */
-  private static async updateHighlightsForFile(document: vscode.TextDocument): Promise<void> {
-    const fileName = document.fileName;
-    const allStates = MagicSearchController.getAllSectionStates();
-
-    for (const [sectionId, state] of allStates) {
-      // 検索の途中のセクションは、reSearchInFile が文書を預かり、検索が終わってから検索し直す
-
-      // 検索パラメータがない場合はスキップ（初回検索前）。最初の検索の途中は預けるので通す
+  /** 編集された文書を、すべてのセクションで検索し直す */
+  private static async reSearchDocuments(documents: vscode.TextDocument[]): Promise<void> {
+    const open = documents.filter(d => !d.isClosed);
+    if (open.length === 0) {
+      return;
+    }
+    for (const [sectionId, state] of MagicSearchController.getAllSectionStates()) {
+      // 検索パラメータがない場合はスキップ(初回検索前)。最初の検索の途中は預けるので通す
       if (!state.searchParams && !state.isSearching) {
         continue;
       }
-
-      // ファイル内の検索を再実行（マッチが0件でも実行）
-      await MagicSearchController.reSearchInFile(sectionId, document);
+      await MagicSearchController.reSearchDocuments(sectionId, open);
     }
-  }
-
-  /**
-   * 古くなったファイルを再検索
-   */
-  private static async refreshStaleFile(
-    _fileName: string,
-    document: vscode.TextDocument
-  ): Promise<void> {
-    await this.updateHighlightsForFile(document);
   }
 
   /**
    * すべてのイベントハンドラーを登録
    */
   static registerAllHandlers(context: vscode.ExtensionContext) {
-    const activeEditorListener = vscode.window.onDidChangeActiveTextEditor(
-      this.createActiveEditorChangeHandler()
-    );
-
-    const visibleEditorsListener = vscode.window.onDidChangeVisibleTextEditors(
-      this.createVisibleEditorsChangeHandler()
-    );
-
-    const documentChangeListener = vscode.workspace.onDidChangeTextDocument(
-      this.createDocumentChangeHandler()
-    );
-
-    const editorCloseListener = vscode.workspace.onDidCloseTextDocument(
-      this.createDocumentCloseHandler()
-    );
-
     context.subscriptions.push(
-      activeEditorListener,
-      visibleEditorsListener,
-      documentChangeListener,
-      editorCloseListener
+      vscode.window.onDidChangeActiveTextEditor(this.createActiveEditorChangeHandler()),
+      vscode.window.onDidChangeVisibleTextEditors(this.createVisibleEditorsChangeHandler()),
+      vscode.workspace.onDidChangeTextDocument(this.createDocumentChangeHandler()),
+      // 拡張の終了・テストの後片付けで、待っているタイマーを止める
+      { dispose: () => this.cancelPending() }
     );
+  }
 
-    console.log('MagicSearch: All event handlers registered including document change tracking');
+  private static cancelPending(): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = undefined;
+    }
+    this.pendingDocuments.clear();
   }
 }
