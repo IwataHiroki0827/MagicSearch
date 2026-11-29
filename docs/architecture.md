@@ -17,7 +17,7 @@ vscode に依存しない処理は `src/core/` に置く。ここは Node だけ
 
 | コマンド | 中身 | VS Code の起動 |
 |---|---|---|
-| `npm run test:unit` | `src/test/unit/` の単体テスト(core) | しない |
+| `npm run test:unit` | `src/test/unit/` の単体テスト。core と、サイドバーの Webview(jsdom で `src/view/html` を動かす。`webviewHarness.ts`) | しない |
 | `npm test` | `src/test/suite/` の統合テスト。テスト用の VS Code を起動し、`test-fixtures/workspace` を開いて拡張側の処理を呼ぶ | する |
 
 型検査は `npx tsc -p . --noEmit`、lint は `npm run lint`。

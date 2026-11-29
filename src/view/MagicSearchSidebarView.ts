@@ -25,6 +25,8 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this._view = view;
+    // Webview を作り直すたびに、スクリプトの準備が終わるまで送らない
+    this._webviewReady = false;
     view.webview.options = { enableScripts: true };
 
     // 可視性変更の監視
@@ -46,17 +48,13 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
   }
 
   public startSearchWithSelection(selectedText: string, color: string): void {
-    if (!this._view) {
-      console.error('Webview not available');
+    // サイドバーを一度も開いていないと _view がまだ無い。捨てずに預かり、
+    // サイドバーが開いて webviewReady が届いたら送る
+    if (!this._view || !this._webviewReady) {
+      this._pendingSearch = { selectedText, color };
       return;
     }
-
-    if (this._webviewReady) {
-      this.sendSearchMessage(selectedText, color);
-    } else {
-      console.log('Webview not ready, queueing search');
-      this._pendingSearch = { selectedText, color };
-    }
+    this.sendSearchMessage(selectedText, color);
   }
 
   private sendSearchMessage(selectedText: string, color: string): void {
