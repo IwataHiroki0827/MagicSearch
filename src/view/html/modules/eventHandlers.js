@@ -35,12 +35,13 @@ function toggleRangeMode(btn) {
   state.rangeMode = !state.rangeMode;
   window.StateManager.setPressed(btn, state.rangeMode);
   if (state.rangeMode) {
+    // 範囲(setSelectionRange)が届いたら、messageHandlers が検索し直す
     vscode.postMessage({ command: 'getSelectionRange', sectionId });
   } else {
     state.rangeStart = null;
     state.rangeEnd = null;
+    researchIfQuery(btn);
   }
-  researchIfQuery(btn);
   window.StateManager.saveState();
 }
 
@@ -196,6 +197,12 @@ function removeSection(btn) {
   // エディタのハイライトを消す
   vscode.postMessage({ command: 'clearHighlight', sectionId });
   window.StateManager.sectionStates.delete(sectionId);
+  // このセクションのファイルの折りたたみ状態も忘れる
+  for (const key of [...window.StateManager.fileVisibilityStates.keys()]) {
+    if (key.startsWith(`${sectionId}-`)) {
+      window.StateManager.fileVisibilityStates.delete(key);
+    }
+  }
 
   if (document.querySelectorAll('.section-frame').length <= 1) {
     window.StateManager.resetSectionView(section, defaultHighlightColor());

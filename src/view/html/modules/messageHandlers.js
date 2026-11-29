@@ -23,6 +23,13 @@ function setupMessageHandlers() {
     if (msg.command === 'setSelectionRange') {
       state.rangeStart = msg.rangeStart;
       state.rangeEnd = msg.rangeEnd;
+      window.StateManager.saveState();
+      // ☰ をオンにしたときの検索は、範囲が届いてからする(先に検索すると文書全体を検索してしまう)
+      const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
+      const query = section && section.querySelector('[data-role="query"]');
+      if (query && query.value.trim()) {
+        window.SearchHandlers.search(undefined, query);
+      }
     }
 
     if (msg.command === 'showResults') {

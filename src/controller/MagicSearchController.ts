@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
-import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile } from '../utils/FileUtils';
+import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile, isDefaultExcluded } from '../utils/FileUtils';
 import {
   createSearchRegex,
   searchInText,
@@ -24,7 +24,10 @@ import type {
 } from '../types';
 
 /** 検索の結末。cancelled のときは、後から始まった検索が結果を送るので何もしない */
-export type SearchOutcome = 'done' | 'cancelled' | 'error';
+export type SearchOutcome = 'done' | 'cancelled' | 'userCancelled' | 'error';
+
+/** 利用者が通知の「キャンセル」で止めた */
+class UserCancellationError extends vscode.CancellationError {}
 
 export class MagicSearchController {
   private static sectionStates = new Map<string, SectionState>();
@@ -59,6 +62,9 @@ export class MagicSearchController {
       return 'done';
     } catch (error) {
       this.handleSearchError(sectionId, error);
+      if (error instanceof UserCancellationError) {
+        return 'userCancelled';
+      }
       return error instanceof vscode.CancellationError ? 'cancelled' : 'error';
     }
   }
@@ -86,8 +92,11 @@ export class MagicSearchController {
         cancellable: true
       }, async (progress, token) => {
         const checkCancellation: CancellationCheck = () => {
-          if (token.isCancellationRequested || cancellationTokenSource.token.isCancellationRequested) {
+          if (cancellationTokenSource.token.isCancellationRequested) {
             throw new vscode.CancellationError();
+          }
+          if (token.isCancellationRequested) {
+            throw new UserCancellationError();
           }
         };
 
@@ -223,8 +232,16 @@ export class MagicSearchController {
       if (uri.scheme !== 'file') {
         return [];
       }
-      const text = await readTextFile(uri);
-      return text === undefined ? [] : searchInRawText(text, regex, uri.fsPath);
+      const read = await readTextFile(uri);
+      if (read.kind === 'text') {
+        return searchInRawText(read.text, regex, uri.fsPath);
+      }
+      if (read.kind === 'notUtf8') {
+        // UTF-8 でないファイルは、files.encoding などの設定どおりに VS Code に読ませる
+        const opened = await vscode.workspace.openTextDocument(uri);
+        return searchInText(opened.getText(), regex, opened, 0);
+      }
+      return [];
     } catch (error) {
       console.warn('Error processing file:', uri.toString(), error);
       return [];
@@ -408,6 +425,10 @@ export class MagicSearchController {
   }
 
   public static clearHighlight(sectionId: string, deleteState: boolean = true): void {
+    if (deleteState) {
+      // 走っている検索が終わってから、消したセクションのハイライトを描き直さないように止める
+      this.cancelSearch(sectionId);
+    }
     const state = this.sectionStates.get(sectionId);
     if (!state) {
       return;
@@ -432,11 +453,30 @@ export class MagicSearchController {
    * 壊れた正規表現で検索したときに使う
    */
   public static resetSection(sectionId: string): void {
+    // 走っている検索が終わって、前の語の結果がよみがえらないように止める
+    this.cancelSearch(sectionId);
     this.clearHighlight(sectionId, false);
     const state = this.sectionStates.get(sectionId);
     if (state) {
       state.searchParams = undefined;
       state.scope = undefined;
+    }
+  }
+
+  /**
+   * セクションの一致があるファイルのうち、開いている文書を今の中身で検索し直す(置換の前に使う)。
+   * fileName を渡すと、そのファイルだけ
+   */
+  public static async refreshOpenDocuments(sectionId: string, fileName?: string): Promise<void> {
+    const state = this.sectionStates.get(sectionId);
+    if (!state) {
+      return;
+    }
+    const files = new Set(fileName ? [fileName] : state.matchPositions.map(m => m.fileName));
+    for (const doc of vscode.workspace.textDocuments) {
+      if (files.has(doc.fileName)) {
+        await this.reSearchInFile(sectionId, doc);
+      }
     }
   }
 
@@ -492,8 +532,9 @@ export class MagicSearchController {
     if (scope?.range && scope.range.fileName !== fileName) {
       return;
     }
-    if (!scope?.range && !scope?.tabsOnlyMode &&
-      filterByPatterns([fileName], f => f, scope?.includePattern, scope?.excludePattern).length === 0) {
+    if (!scope?.range && !scope?.tabsOnlyMode && (
+      isBinaryFile(document.uri) || isDefaultExcluded(fileName) ||
+      filterByPatterns([fileName], f => f, scope?.includePattern, scope?.excludePattern).length === 0)) {
       return;
     }
 

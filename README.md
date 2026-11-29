@@ -139,7 +139,7 @@ Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magi
 ### Real-time Search Optimization
 - **Debounce**: Wait 500ms after file edit before re-searching
 - **Differential updates**: Update the result list only when matches change (count or position)
-- **No document loading**: Project search reads files that are not open directly, without loading them as editor documents (open files are searched including unsaved edits)
+- **No document loading**: Project search reads files that are not open directly, without loading them as editor documents (open files are searched including unsaved edits; files that are not valid UTF-8 are opened so that your `files.encoding` setting is respected; files over 10 MB are skipped)
 - **Light navigation**: ↑↓ and clicking a result only move the current mark; the result list is not rebuilt
 - **Quiet progress**: Only project-wide searches show a notification; tab and range searches show progress in the status bar
 - **Batch processing**: Efficiently process multiple files in parallel

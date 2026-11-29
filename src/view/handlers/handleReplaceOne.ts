@@ -14,6 +14,14 @@ export async function handleReplaceOne(view: vscode.WebviewView, msg: ReplaceMes
   const match = state.matchPositions[currentIdx];
   if (!match) return;
 
+  // 検索の後で文書が編集されていたら、位置を取り直す。今の一致が動いていたら置換しない
+  await MagicSearchController.refreshOpenDocuments(msg.sectionId, match.fileName);
+  const now = state.matchPositions[currentIdx];
+  if (!now || now.fileName !== match.fileName || !now.range.isEqual(match.range)) {
+    vscode.window.showWarningMessage('検索の後でファイルが変わったため、結果を更新しました。もう一度置換してください');
+    return;
+  }
+
   const totalMatches = state.matchPositions.length;
   const replacedPosition = match.range.start;
   const replacedFileName = match.fileName;

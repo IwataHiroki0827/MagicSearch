@@ -156,6 +156,7 @@ function onActivateKey(elem, handler) {
 
 function updateResultView(sectionId) {
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  if (!section) return; // 削除したセクションに遅れて届いた結果
   const state = window.StateManager.getSectionState(sectionId);
   const statusElem = section.querySelector('[data-role="resultStatus"]');
   const focusLineElem = section.querySelector('[data-role="focusLine"]');

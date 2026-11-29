@@ -92,8 +92,14 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
       tabsOnlyMode: searchMsg.tabsOnlyMode
     }, progressCallback);
 
-    // 取り消された検索は結果を送らない(後から始まった検索が送る)
+    // 後から始まった検索・セクションの削除で取り消されたときは何も送らない(後の検索が送る)
     if (outcome === 'cancelled') {
+      return;
+    }
+    if (outcome === 'userCancelled') {
+      // 通知の「キャンセル」で止めたときは、画面の語と結果が食い違わないよう結果を消して知らせる
+      MagicSearchController.resetSection(searchMsg.sectionId);
+      sendErrorResult(view, searchMsg.sectionId, '検索を中断しました');
       return;
     }
 
