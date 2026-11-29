@@ -61,9 +61,13 @@ const enabled = !!process.env.MAGICSEARCH_SHOT;
     await sleep(500);
 
     const ready = path.resolve(__dirname, '..', '..', '..', 'out', 'shot-ready');
-    fs.writeFileSync(ready, String(Date.now()), 'utf-8');
-    await sleep(Number(process.env.MAGICSEARCH_SHOT_HOLD_MS || 12000));
-    fs.rmSync(ready, { force: true });
-    fs.rmSync(path.dirname(file), { recursive: true, force: true });
+    try {
+      fs.writeFileSync(ready, String(Date.now()), 'utf-8');
+      await sleep(Number(process.env.MAGICSEARCH_SHOT_HOLD_MS || 12000));
+    } finally {
+      // 残すと、外の撮影の側が次の実行で「準備ができた」と取り違える
+      fs.rmSync(ready, { force: true });
+      fs.rmSync(path.dirname(file), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 });

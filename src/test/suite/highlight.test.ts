@@ -43,6 +43,7 @@ suite('ハイライトと今の位置の同期', () => {
       MagicSearchController.clearHighlight(id);
     }
     MagicSearchController.setWebviewUpdateCallback(() => undefined);
+    MagicSearchController.setRangeChangeCallback(() => undefined);
     drawn.clear();
     await closeAllEditors();
     removeTempDir();
@@ -110,6 +111,30 @@ suite('ハイライトと今の位置の同期', () => {
     await sleep(700);
     assert.strictEqual(state.matchPositions.length, 1);
     assert.strictEqual(state.matchPositions[0].range.start.line, 1);
+  });
+
+  test('範囲がずれたら、ずれた範囲を画面側に知らせる(1 回の編集に複数の変更があっても)', async () => {
+    const p = writeTempFile('rt-range-shift.txt', 'aaa\nfoo\nbbb\n');
+    const doc = await vscode.workspace.openTextDocument(p);
+    const editor = await vscode.window.showTextDocument(doc);
+    const got: { sectionId: string; fileName: string; start: number; end: number }[] = [];
+    MagicSearchController.setRangeChangeCallback((sectionId, r) => got.push({ sectionId, ...r }));
+    const fv = createFakeView();
+    // 範囲は 2 行目の "foo"(オフセット 4〜7)
+    await handleSearch(fv.view, searchMsg('s1', 'foo', { rangeMode: true, rangeStart: 4, rangeEnd: 7, rangeFileName: doc.fileName }));
+    assert.strictEqual(MagicSearchController.getSectionState('s1')!.matchPositions.length, 1);
+
+    // 範囲の前に 2 文字、範囲の中に 1 文字を、1 回の編集で入れる
+    await editor.edit(e => {
+      e.insert(doc.positionAt(0), 'XX');
+      e.insert(doc.positionAt(5), 'Z');
+    });
+    await sleep(300);
+    const last = got.at(-1);
+    assert.ok(last, '範囲のずれを知らせる');
+    assert.strictEqual(last.sectionId, 's1');
+    assert.strictEqual(last.fileName, doc.fileName);
+    assert.strictEqual(doc.getText(new vscode.Range(doc.positionAt(last.start), doc.positionAt(last.end))), 'fZoo');
   });
 
   test('B6: 新しい語で検索すると、前の語の「今の位置」の枠を消す', async () => {

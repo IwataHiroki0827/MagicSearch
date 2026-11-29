@@ -149,6 +149,16 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
         await this.sendIncrementalUpdate(view, sectionId, state);
       }
     );
+    // 編集でずれた範囲を画面側にも知らせる(次の検索で古い範囲を送らせない)
+    MagicSearchController.setRangeChangeCallback((sectionId, range) => {
+      view.webview.postMessage({
+        command: 'rangeChanged',
+        sectionId,
+        rangeStart: range.start,
+        rangeEnd: range.end,
+        rangeFileName: range.fileName
+      });
+    });
   }
 
   private async sendIncrementalUpdate(

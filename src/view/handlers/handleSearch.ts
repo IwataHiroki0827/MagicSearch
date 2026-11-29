@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import { isSupportedScheme, isBinaryFile } from '../../utils/FileUtils';
 import { buildSearchRegex } from '../../core/regex';
@@ -43,6 +44,14 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
     }
     if (isBinaryFile(document.uri)) {
       sendErrorResult(view, searchMsg.sectionId, 'Cannot search in binary files');
+      return;
+    }
+    // 空の範囲(カーソルだけ)で文書全体を検索しない。別のファイルで選んだ範囲を今のファイルに当てない。
+    // 前の結果のハイライトが画面の一覧とずれないよう、どちらも結果を消してから理由を返す
+    const rangeError = checkRange(searchMsg, document);
+    if (rangeError) {
+      MagicSearchController.resetSection(searchMsg.sectionId);
+      sendErrorResult(view, searchMsg.sectionId, rangeError);
       return;
     }
   }
@@ -115,6 +124,16 @@ function isSearchMessage(msg: WebviewMessage): msg is SearchMessage {
          typeof msg.text === 'string' &&
          typeof msg.color === 'string' &&
          typeof msg.sectionId === 'string';
+}
+
+function checkRange(msg: SearchMessage, document: vscode.TextDocument): string | undefined {
+  if (msg.rangeStart == null || msg.rangeEnd == null || msg.rangeEnd <= msg.rangeStart) {
+    return '範囲検索は、エディタで範囲を選んでから ☰ を押してください';
+  }
+  if (msg.rangeFileName && msg.rangeFileName !== document.fileName) {
+    return `範囲を選んだファイル(${path.basename(msg.rangeFileName)})をエディタで開いてから検索してください`;
+  }
+  return undefined;
 }
 
 function prepareSearchText(document: vscode.TextDocument, msg: SearchMessage): { text: string; baseOffset: number } {

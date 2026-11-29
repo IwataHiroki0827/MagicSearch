@@ -118,8 +118,10 @@ export interface SearchMessage extends WebviewMessage {
   word?: boolean;
   regex?: boolean;
   rangeMode?: boolean;
-  rangeStart?: number;
-  rangeEnd?: number;
+  rangeStart?: number | null;
+  rangeEnd?: number | null;
+  /** 範囲を選んだファイル。別のファイルに古い範囲を当てないために使う */
+  rangeFileName?: string | null;
   includePattern?: string;
   excludePattern?: string;
   tabsOnlyMode?: boolean;

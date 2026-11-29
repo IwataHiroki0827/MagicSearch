@@ -12,9 +12,18 @@ export async function handleReplaceAll(view: vscode.WebviewView, msg: ReplaceMes
   if (!state || !state.matchPositions || state.matchPositions.length === 0) {
     return;
   }
+  // 検索の途中は一致の位置を取り直せない(リアルタイム検索も止まっている)ので、古い位置で置換しない
+  if (MagicSearchController.isSearching(msg.sectionId)) {
+    vscode.window.showWarningMessage('検索の途中です。検索が終わってから置換してください');
+    return;
+  }
 
   // 検索の後で編集された文書(裏のタブなど)の一致の位置を、今の中身で取り直してから置換する
   await MagicSearchController.refreshOpenDocuments(msg.sectionId);
+  // 取り直しの間に、セクションが消されたり新しい検索が始まったりしたら置換しない
+  if (MagicSearchController.getSectionState(msg.sectionId) !== state || state.isSearching) {
+    return;
+  }
   if (state.matchPositions.length === 0) {
     return;
   }

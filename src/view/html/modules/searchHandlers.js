@@ -78,6 +78,7 @@ function buildSearchMessage(sectionId, direction, extra = {}) {
     rangeMode: state.rangeMode,
     rangeStart: state.rangeStart,
     rangeEnd: state.rangeEnd,
+    rangeFileName: state.rangeFileName,
     includePattern: value('includePattern').trim(),
     excludePattern: value('excludePattern').trim(),
     tabsOnlyMode: state.tabsOnlyMode,

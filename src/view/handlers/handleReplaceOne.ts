@@ -5,6 +5,11 @@ import type { ReplaceMessage } from '../../types';
 export async function handleReplaceOne(view: vscode.WebviewView, msg: ReplaceMessage) {
   const state = MagicSearchController.getSectionState(msg.sectionId);
   if (!state || !state.matchPositions || state.matchPositions.length === 0) return;
+  // 検索の途中は一致の位置を取り直せない(リアルタイム検索も止まっている)ので、古い位置で置換しない
+  if (MagicSearchController.isSearching(msg.sectionId)) {
+    vscode.window.showWarningMessage('検索の途中です。検索が終わってから置換してください');
+    return;
+  }
 
   // 画面に「今の位置」として出ている番号を使う(拡張側の番号とずれていても、見えている箇所を置換する)
   const requested = msg.index;
@@ -16,6 +21,8 @@ export async function handleReplaceOne(view: vscode.WebviewView, msg: ReplaceMes
 
   // 検索の後で文書が編集されていたら、位置を取り直す。今の一致が動いていたら置換しない
   await MagicSearchController.refreshOpenDocuments(msg.sectionId, match.fileName);
+  // 取り直しの間に、セクションが消されたり新しい検索が始まったりしたら置換しない
+  if (MagicSearchController.getSectionState(msg.sectionId) !== state || state.isSearching) return;
   const now = state.matchPositions[currentIdx];
   if (!now || now.fileName !== match.fileName || !now.range.isEqual(match.range)) {
     vscode.window.showWarningMessage('検索の後でファイルが変わったため、結果を更新しました。もう一度置換してください');

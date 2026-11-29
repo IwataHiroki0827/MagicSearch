@@ -33,6 +33,7 @@ export class MagicSearchController {
   private static sectionStates = new Map<string, SectionState>();
   private static searchCancellationTokens = new Map<string, vscode.CancellationTokenSource>();
   private static webviewUpdateCallback?: (sectionId: string, state: SectionState) => void;
+  private static rangeChangeCallback?: (sectionId: string, range: { fileName: string; start: number; end: number }) => void;
 
   /**
    * Webview更新コールバックを登録
@@ -41,6 +42,16 @@ export class MagicSearchController {
     callback: (sectionId: string, state: SectionState) => void
   ): void {
     this.webviewUpdateCallback = callback;
+  }
+
+  /**
+   * 範囲検索の範囲が編集でずれたときに呼ぶコールバックを登録する。
+   * 画面側も範囲を持つので、ずれを知らせないと次の検索で古い範囲を送ってくる
+   */
+  public static setRangeChangeCallback(
+    callback: (sectionId: string, range: { fileName: string; start: number; end: number }) => void
+  ): void {
+    this.rangeChangeCallback = callback;
   }
 
   public static async search(
@@ -493,12 +504,16 @@ export class MagicSearchController {
     document: vscode.TextDocument,
     changes: readonly vscode.TextDocumentContentChangeEvent[]
   ): void {
-    for (const [, state] of this.sectionStates) {
+    for (const [sectionId, state] of this.sectionStates) {
       const range = state.scope?.range;
       if (!range || range.fileName !== document.fileName) {
         continue;
       }
-      for (const change of changes) {
+      const before = { start: range.start, end: range.end };
+      // rangeOffset は変更前の文書の座標。後ろの変更から当てれば、前の変更の座標は変わらないので、
+      // 渡された順序に頼らず後ろから順に当てる(複数カーソル・全置換)
+      const ordered = [...changes].sort((a, b) => b.rangeOffset - a.rangeOffset);
+      for (const change of ordered) {
         const changeStart = change.rangeOffset;
         const changeEnd = change.rangeOffset + change.rangeLength;
         const delta = change.text.length - change.rangeLength;
@@ -509,6 +524,9 @@ export class MagicSearchController {
           range.start = Math.min(range.start, changeStart);
           range.end = Math.max(changeStart + change.text.length, range.end + delta);
         }
+      }
+      if (range.start !== before.start || range.end !== before.end) {
+        this.rangeChangeCallback?.(sectionId, { ...range });
       }
     }
   }

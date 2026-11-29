@@ -40,6 +40,7 @@ function toggleRangeMode(btn) {
   } else {
     state.rangeStart = null;
     state.rangeEnd = null;
+    state.rangeFileName = null;
     researchIfQuery(btn);
   }
   window.StateManager.saveState();

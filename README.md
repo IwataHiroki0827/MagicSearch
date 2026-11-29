@@ -62,6 +62,8 @@ The sidebar follows your color theme, including high contrast themes, and works 
 2. Enter replacement text
 3. Execute **single replace** or **replace all**
 
+While a search is still running, replacing is refused with a message; replace after it finishes. If a file changed after the search and the current match moved, single replace refreshes the results and asks you to replace again instead of replacing the wrong text.
+
 ## 🔧 Search Options
 
 | Button | Feature | Description |
@@ -82,6 +84,8 @@ The sidebar follows your color theme, including high contrast themes, and works 
 - `*` matches any characters and `?` matches one character. Other words match if the file name or path contains them
 - An invalid regular expression is reported in the result header, and the previous results are cleared
 - Searching tabs or the whole project works even when the focus is on a panel (e.g. Output); only range search needs a text editor
+- Range search (**☰**) uses the text selected when you turn it on. With no selection (just a cursor) it asks you to select a range instead of searching the whole file, and it only searches the file the range was selected in
+- When you edit above or inside the range, the range moves and grows with the text
 - Press **Enter** to apply filters
 
 ### Recommended Patterns

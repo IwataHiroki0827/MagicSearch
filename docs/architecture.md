@@ -38,7 +38,8 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 | 拡張 → Webview | `setCurrentIndex` | 「今の位置」だけが変わった(↑↓・クリック) |
 | 拡張 → Webview | `updateResults` | リアルタイム検索で結果が変わった |
 | 拡張 → Webview | `addSectionWithSearch` | 右クリック検索 |
-| 拡張 → Webview | `replaceOneComplete` / `search` / `setSelectionRange` | 置換の後の再検索の依頼 / 範囲 |
+| 拡張 → Webview | `replaceOneComplete` / `search` / `setSelectionRange` | 置換の後の再検索の依頼 / 範囲(オフセットと選んだファイル名。エディタが無ければ null) |
+| 拡張 → Webview | `rangeChanged` | 編集でずれた範囲。Webview は覚えるだけで検索しない(範囲は拡張側の `scope.range` が正本で、Webview は次の検索で送るための写し) |
 
 型と検証は `src/types/index.ts`(`isJumpToMessage`・`isReplaceMessage`)と `MagicSearchSidebarView.isSearchMessage`。
 
