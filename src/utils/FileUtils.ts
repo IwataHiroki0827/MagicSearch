@@ -61,17 +61,20 @@ export async function readTextFile(uri: vscode.Uri): Promise<ReadResult> {
     const text = decode(bytes, kind.label);
     return text === undefined ? { kind: 'skip' } : { kind: 'text', text };
   }
+  const files = vscode.workspace.getConfiguration('files', uri);
+  const autoGuess = !!files.get<boolean>('autoGuessEncoding');
+  const encoding = files.get<string>('encoding') ?? 'utf8';
+  if (!autoGuess && encoding !== 'utf8' && encoding !== 'utf8bom') {
+    // 推定が無効なら、VS Code は UTF-8 として読めるファイルも files.encoding で読む。位置を合わせるため同じにする
+    const label = toTextDecoderLabel(encoding);
+    const text = label ? decode(bytes, label) : undefined;
+    return text === undefined ? { kind: 'needsVscode' } : { kind: 'text', text };
+  }
   try {
     return { kind: 'text', text: strictUtf8.decode(bytes) };
   } catch {
-    // UTF-8 ではない。VS Code と同じく、推定が無効なら files.encoding で読む(utf8 なら読めない文字を置き換えて読む)
-    const files = vscode.workspace.getConfiguration('files', uri);
-    if (files.get<boolean>('autoGuessEncoding')) {
-      return { kind: 'needsVscode' };
-    }
-    const label = toTextDecoderLabel(files.get<string>('encoding') ?? 'utf8');
-    const text = label ? decode(bytes, label) : undefined;
-    return text === undefined ? { kind: 'needsVscode' } : { kind: 'text', text };
+    // UTF-8 ではない。推定が有効なら VS Code に任せ、無効(files.encoding が utf8)なら読めない文字を置き換えて読む
+    return autoGuess ? { kind: 'needsVscode' } : { kind: 'text', text: decode(bytes, 'utf-8') ?? '' };
   }
 }
 

@@ -98,8 +98,14 @@ function searchKey(sectionId) {
   ]);
 }
 
+/**
+ * 送った検索の条件を覚える。結果(showResults)が届くまでは lastSearchKey を空にしておき、
+ * 検索の途中の Enter が前の語の結果の中で移動しないようにする
+ */
 function rememberSearchKey(sectionId) {
-  window.StateManager.getSectionState(sectionId).lastSearchKey = searchKey(sectionId);
+  const state = window.StateManager.getSectionState(sectionId);
+  state.sentSearchKey = searchKey(sectionId);
+  state.lastSearchKey = undefined;
 }
 
 /**
