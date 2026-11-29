@@ -48,6 +48,8 @@ function setupMessageHandlers() {
       state.matches = msg.matches;
       state.currentIndex = msg.currentIndex;
       state.lines = msg.lines;
+      // 結果が届いた検索の条件。検索欄の Enter は、これと同じ条件なら次の一致へ移る
+      state.lastSearchKey = state.sentSearchKey;
       window.SearchHandlers.updateResultView(msg.sectionId);
 
       // 検索できなかった理由(壊れた正規表現など)を件数の欄に出す

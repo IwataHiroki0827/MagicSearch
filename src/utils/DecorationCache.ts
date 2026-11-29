@@ -120,6 +120,11 @@ export class DecorationCache {
     this.currentCache.clear();
   }
 
+  /** デコレーションを持っているセクションの ID */
+  static getSectionIds(): string[] {
+    return [...new Set([...this.highlightCache.keys(), ...this.currentCache.keys()])];
+  }
+
   /**
    * キャッシュサイズを取得（デバッグ用）
    */

@@ -104,6 +104,19 @@ function onQueryKeyDown(event, input) {
 }
 
 /**
+ * 検索欄の入力。空にしたら、Enter を待たずに結果とハイライトを消す(VS Code の検索窓と同じ)。
+ * 消さないと、欄は空なのに前の語のハイライトが残り、リアルタイム検索で付け直され続ける。
+ * サイドバーを隠して開き直すと欄は空で復元されるので、何がハイライトされているかも分からなくなる
+ */
+function onQueryInput(input) {
+  window.StateManager.saveState();
+  if (!input.value.trim()) {
+    // 空の検索は、拡張側で結果とハイライトを消すだけ
+    window.SearchHandlers.search(undefined, input);
+  }
+}
+
+/**
  * 置換欄の Enter: 1 件置換
  */
 function onReplaceKeyDown(event, input) {
@@ -260,7 +273,7 @@ function bindSectionEvents(section) {
   const save = () => window.StateManager.saveState();
 
   on('query', 'keydown', function (e) { onQueryKeyDown(e, this); });
-  on('query', 'input', save);
+  on('query', 'input', function () { onQueryInput(this); });
   on('replaceText', 'keydown', function (e) { onReplaceKeyDown(e, this); });
   on('replaceText', 'input', save);
   on('includePattern', 'keydown', function (e) { onFilterPatternKeyDown(e, this); });

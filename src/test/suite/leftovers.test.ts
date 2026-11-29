@@ -6,6 +6,7 @@ import { handleSearch } from '../../view/handlers/handleSearch';
 import { handleReplaceOne } from '../../view/handlers/handleReplaceOne';
 import { handleReplaceAll } from '../../view/handlers/handleReplaceAll';
 import { MagicSearchController } from '../../controller/MagicSearchController';
+import { DecorationCache } from '../../utils/DecorationCache';
 import {
   createFakeView, closeAllEditors, searchMsg, isResults, writeTempFile, removeTempDir, fixturePath, sleep,
 } from '../helpers';
@@ -136,6 +137,44 @@ suite('#11 レビューで残した指摘', () => {
     const res = await fv.waitFor(isResults('s1'));
     assert.strictEqual(res.matches.length, 1);
     assert.ok(!vscode.workspace.textDocuments.some(d => d.fileName === p), 'TextDocument を作らない');
+  });
+
+  test('サイドバーを作り直したとき、画面に無いセクションのハイライトを消す(":" が残る不具合)', async () => {
+    writeTempFile('colon.txt', 'a: 1\nb: 2\n');
+    const fv = createFakeView();
+    await handleSearch(fv.view, projectSearch('gone', ':', 'colon.txt'));
+    await handleSearch(fv.view, projectSearch('kept', ':', 'colon.txt'));
+    assert.ok(DecorationCache.getSectionIds().includes('gone'));
+
+    MagicSearchController.clearSectionsExcept(['kept']);
+    assert.strictEqual(MagicSearchController.getSectionState('gone'), undefined);
+    assert.ok(!DecorationCache.getSectionIds().includes('gone'), 'デコレーションを dispose して全エディタから消す');
+    assert.ok(MagicSearchController.getSectionState('kept'));
+  });
+
+  test('状態が無くてデコレーションだけ残ったセクションも、clearHighlight で消せる', () => {
+    DecorationCache.getOrCreateHighlightDecoration('orphan', '#ff0000');
+    MagicSearchController.clearHighlight('orphan');
+    assert.ok(!DecorationCache.getSectionIds().includes('orphan'));
+  });
+
+  test('files.encoding が UTF-8 以外なら、UTF-8 として読めるファイルも VS Code と同じ符号化で読む(置換の位置がずれない)', async () => {
+    const files = vscode.workspace.getConfiguration('files');
+    await files.update('encoding', 'shiftjis', vscode.ConfigurationTarget.Workspace);
+    try {
+      const p = writeTempFile('enc.txt', '日本語 needleenc\n'); // UTF-8 で書く
+      const fv = createFakeView();
+      await handleSearch(fv.view, projectSearch('s1', 'needleenc', 'enc.txt'));
+      const res = await fv.waitFor(isResults('s1'));
+      assert.strictEqual(res.matches.length, 1);
+      const doc = await vscode.workspace.openTextDocument(p);
+      const expected = doc.positionAt(doc.getText().indexOf('needleenc'));
+      assert.strictEqual(res.matches[0].start, expected.character, 'VS Code が開いた文書と同じ桁');
+    } finally {
+      await files.update('encoding', undefined, vscode.ConfigurationTarget.Workspace);
+      // 設定を書いたときに作られた .vscode/settings.json を残さない
+      fs.rmSync(fixturePath('.vscode'), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 
   test('既定で外すフォルダは大文字小文字を区別せず、最初の検索とリアルタイム検索で同じに外す', async () => {

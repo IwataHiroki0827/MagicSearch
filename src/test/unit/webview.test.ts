@@ -74,6 +74,50 @@ suite('Webview: セクション', () => {
     assert.ok(sb.posted.some(m => m.command === 'webviewReady'));
   });
 
+  test('webviewReady に画面にあるセクションの ID を添える(拡張はほかのセクションのハイライトを消す)', () => {
+    sb = loadSidebar();
+    sb.doc.querySelector<HTMLElement>('.add-section-btn')!.click();
+    sb.win.StateManager.saveState();
+    const saved = sb.saved();
+    sb.close();
+    sb = loadSidebar(saved);
+    // jsdom の Array は別の realm なので、こちらの配列に写してから比べる
+    assert.deepStrictEqual([...sb.posted.find(m => m.command === 'webviewReady').sectionIds], ['section-1', 'section-2']);
+  });
+
+  test('検索欄を空にしたら、Enter を待たずに結果とハイライトを消す', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    const query = sb.q(s1, 'query');
+    query.value = ':';
+    sb.q(s1, 'searchBtn').click();
+    sb.posted.length = 0;
+    query.value = '';
+    query.dispatchEvent(new sb.win.Event('input', { bubbles: true }));
+    const msg = sb.posted.find(m => m.command === 'search');
+    assert.ok(msg, '空の検索を送る(拡張は結果とハイライトを消す)');
+    assert.strictEqual(msg.text, '');
+  });
+
+  test('サイドバーを作り直したとき、検索欄が空のセクションは拡張に残ったハイライトを消させる', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    sb.q(s1, 'query').value = ':';
+    sb.q(s1, 'searchBtn').click();
+    sb.doc.querySelector<HTMLElement>('.add-section-btn')!.click();
+    sb.q(sb.sections()[1], 'query').value = 'keep';
+    sb.win.StateManager.saveState();
+    // 検索欄だけ消して(input の保存)、Enter を押さずにサイドバーを隠した
+    sb.q(s1, 'query').value = '';
+    sb.win.StateManager.saveState();
+    const saved = sb.saved();
+    sb.close();
+
+    sb = loadSidebar(saved);
+    assert.ok(sb.posted.some(m => m.command === 'clearHighlight' && m.sectionId === 'section-1'));
+    assert.ok(!sb.posted.some(m => m.command === 'clearHighlight' && m.sectionId === 'section-2'));
+  });
+
   test('検索ボタンで、入力欄とオプションの内容を拡張へ送る', () => {
     sb = loadSidebar();
     const s1 = sb.sections()[0];
@@ -144,6 +188,11 @@ suite('Webview: セクション', () => {
     enter();
     assert.strictEqual(searches(), 1);
     assert.strictEqual(lastJump(), undefined, '1 回目の Enter では移動しない');
+    // 前の語の結果が出ている間に検索の途中で Enter を押しても、前の結果の中で移動しない
+    sb.win.StateManager.getSectionState('section-1').matches = [{ fileName: 'C:/w/old.ts', line: 0, start: 0, end: 3 }];
+    enter();
+    assert.strictEqual(lastJump(), undefined, '結果が届く前の Enter は移動しない');
+    assert.strictEqual(searches(), 2, '結果が届く前の Enter は検索し直す');
     sb.receive({
       command: 'showResults', sectionId: 'section-1', currentIndex: 0,
       matches: [0, 1, 2].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
@@ -151,7 +200,7 @@ suite('Webview: セクション', () => {
     });
 
     enter();
-    assert.strictEqual(searches(), 1, '同じ語の Enter は検索し直さない');
+    assert.strictEqual(searches(), 2, '同じ語の Enter は検索し直さない');
     assert.strictEqual(lastJump(), 1);
     enter(true);
     assert.strictEqual(lastJump(), 0);
@@ -160,18 +209,19 @@ suite('Webview: セクション', () => {
 
     query.value = 'bar';
     enter();
-    assert.strictEqual(searches(), 2, '語を変えた後の Enter は検索する');
+    assert.strictEqual(searches(), 3, '語を変えた後の Enter は検索する');
 
-    // オプションを変えると検索し直すので、次の Enter は移動になる
+    // オプションを変えると検索し直すので、その結果が届いた後の Enter は移動になる
+    sb.q(s1, 'caseBtn').click();
+    assert.strictEqual(searches(), 4);
     sb.receive({
       command: 'showResults', sectionId: 'section-1', currentIndex: 0,
       matches: [0, 1].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
       lines: ['bar 0', 'bar 1'],
     });
-    sb.q(s1, 'caseBtn').click();
-    assert.strictEqual(searches(), 3);
     enter();
-    assert.strictEqual(searches(), 3);
+    assert.strictEqual(searches(), 4);
+    assert.strictEqual(lastJump(), 1);
   });
 
   test('+ で足したセクションの既定の色は、テーマの検索の色の色相でいちばん鮮やかな色', () => {
