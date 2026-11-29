@@ -1,14 +1,29 @@
 {
   "name": "magicsearch",
   "displayName": "MagicSearch",
-  "description": "multi search and highlight tool for VSCode",
-  "version": "1.1.0",
+  "description": "Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
+  "version": "1.2.0",
   "icon": "media/MagicSearchIcon.png",
   "publisher": "Roki",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/IwataHiroki0827/MagicSearch.git"
   },
+  "bugs": {
+    "url": "https://github.com/IwataHiroki0827/MagicSearch/issues"
+  },
+  "homepage": "https://github.com/IwataHiroki0827/MagicSearch#readme",
+  "keywords": [
+    "search",
+    "multi search",
+    "highlight",
+    "find",
+    "replace",
+    "regex",
+    "multiple words",
+    "color"
+  ],
   "engines": {
     "vscode": "^1.102.0"
   },
