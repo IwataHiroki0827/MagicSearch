@@ -405,10 +405,12 @@ function replaceOne(btn) {
   const sectionId = window.StateManager.getSectionIdFromElem(btn);
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const replaceText = section.querySelector('[data-role="replaceText"]').value;
+  const state = window.StateManager.getSectionState(sectionId);
   vscode.postMessage({
     command: 'replaceOne',
     sectionId,
-    replaceText
+    replaceText,
+    index: state.currentIndex
   });
 }
 

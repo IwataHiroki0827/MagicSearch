@@ -89,6 +89,8 @@ MagicSearch **automatically updates** search results during file editing.
 ### Features
 - **Debounce processing**: 500ms wait to reduce unnecessary searches
 - **Memory efficient**: Re-search only modified files
+- **Same target**: Re-search uses the same options and target as the original search (range, include/exclude)
+- **No stale highlights**: Highlights disappear as soon as the text no longer matches
 - **Background operation**: Lightweight design that doesn't interfere with editing
 
 ## ⌨️ Keyboard Shortcuts
@@ -125,7 +127,7 @@ Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magi
 
 ### Real-time Search Optimization
 - **Debounce**: Wait 500ms after file edit before re-searching
-- **Differential updates**: Update UI only when match count changes
+- **Differential updates**: Update the result list only when matches change (count or position)
 - **Document cache**: Avoid duplicate file reads
 - **Batch processing**: Efficiently process multiple files in parallel
 

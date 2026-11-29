@@ -26,17 +26,9 @@ export class EditorEventHandlers {
           this.staleFiles.delete(fileName);
         }
 
-        // ファイル切り替え時の自動インデックス更新が抑制されている場合はスキップ
-        if (MagicSearchController.isSuppressAutoIndexUpdate()) {
-          MagicSearchController.applyExistingHighlights(editor);
-          return;
-        }
-
-        // 既存のハイライトを新しいエディタに適用
+        // 既存のハイライトを新しいエディタに適用する。
+        // 「今の位置」は変えない(変えると画面の表示とずれ、1 件置換が別の箇所を置換していた)
         MagicSearchController.applyExistingHighlights(editor);
-
-        // 各セクションの現在マッチの更新処理
-        this.updateSectionStates(editor);
       } catch (error) {
         console.error('Error in activeTextEditor change handler:', error);
       }
@@ -87,6 +79,9 @@ export class EditorEventHandlers {
       }
 
       const fileName = document.fileName;
+
+      // 範囲検索の範囲は、デバウンスを待たずに編集のたびにずらす
+      MagicSearchController.adjustRangesForChanges(document, event.contentChanges);
 
       // 表示中のエディタを探す
       const visibleEditor = vscode.window.visibleTextEditors.find(
@@ -148,62 +143,10 @@ export class EditorEventHandlers {
    * 古くなったファイルを再検索
    */
   private static async refreshStaleFile(
-    fileName: string,
+    _fileName: string,
     document: vscode.TextDocument
   ): Promise<void> {
-    const allStates = MagicSearchController.getAllSectionStates();
-
-    for (const [sectionId, state] of allStates) {
-      if (state.isSearching) {
-        continue;
-      }
-
-      // 検索パラメータがない場合はスキップ（初回検索前）
-      if (!state.searchParams) {
-        continue;
-      }
-
-      // ファイル内の検索を再実行（マッチが0件でも実行）
-      await MagicSearchController.reSearchInFile(sectionId, document);
-    }
-  }
-
-  /**
-   * セクション状態の更新処理
-   */
-  private static updateSectionStates(editor: vscode.TextEditor) {
-    const allStates = MagicSearchController.getAllSectionStates();
-    if (!allStates) {
-      console.log('No section states found');
-      return;
-    }
-
-    for (const [sectionId, state] of allStates) {
-      if (state.isSearching) {
-        console.log(`Section ${sectionId} is still searching, skipping update`);
-        continue;
-      }
-
-      if (!state.matchPositions || !Array.isArray(state.matchPositions) || state.matchPositions.length === 0) {
-        continue;
-      }
-
-      const fileName = editor.document.fileName;
-      const fileMatches = state.matchPositions
-        .map((m: any, idx: number) => ({ ...m, idx }))
-        .filter((m: any) => m?.fileName === fileName);
-
-      if (fileMatches.length > 0) {
-        try {
-          // ファイル内の最初のマッチのインデックスを設定（ジャンプしない）
-          const firstMatch = fileMatches[0];
-          state.currentIndex = firstMatch.idx;
-          console.log(`Set index to ${firstMatch.idx} for file ${fileName} without jumping`);
-        } catch (error) {
-          console.error(`Error updating section ${sectionId}:`, error);
-        }
-      }
-    }
+    await this.updateHighlightsForFile(document);
   }
 
   /**

@@ -22,6 +22,23 @@ export interface SectionState {
     word?: boolean;
     regex?: boolean;
   };
+  /** 検索の対象(リアルタイム検索で同じ対象だけを検索し直すため) */
+  scope?: SearchScope;
+  /** 「今の位置」の枠を出すか(↑↓・結果のクリックで移動した後だけ真) */
+  showCurrent?: boolean;
+  /** 検索のたびに増える番号。古い検索の結果で新しい検索を上書きしないために使う */
+  generation?: number;
+}
+
+/**
+ * 検索の対象
+ */
+export interface SearchScope {
+  tabsOnlyMode?: boolean;
+  includePattern?: string;
+  excludePattern?: string;
+  /** 範囲検索のとき、範囲のあるファイルと、その中の範囲(文字オフセット)。編集に合わせてずらす */
+  range?: { fileName: string; start: number; end: number };
 }
 
 /**

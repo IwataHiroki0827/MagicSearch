@@ -87,21 +87,9 @@ function handleIncrementalUpdate(sectionId, matches, totalMatches, currentIndex,
     return;
   }
 
-  // マッチ数が変化していない場合はスキップ
-  const oldMatchCount = state.matches ? state.matches.length : 0;
-  if (oldMatchCount === totalMatches) {
-    return;
-  }
-
-  console.log(`[IncrementalUpdate] ${sectionId}: ${oldMatchCount} -> ${totalMatches} matches`);
-
-  // 状態を更新
-  if (matches) {
-    state.matches = matches;
-  }
-  if (lines) {
-    state.lines = lines;
-  }
+  // 件数が同じでも位置(行番号)や行の文字列が変わるので、毎回差し替える
+  state.matches = matches || [];
+  state.lines = lines || [];
   state.currentIndex = currentIndex || 0;
 
   // キャッシュを無効化（変更があったため）
