@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
+import type { ReplaceMessage } from '../../types';
 
 /**
  * セクションの一致をすべて置換する。
  * 1 つの WorkspaceEdit にまとめるので、対象のファイルをタブで開かず、元に戻す(Ctrl+Z)も 1 回で済む。
  * 置換したファイルは未保存のまま残る(VS Code の検索ビューの全置換と同じ)。
  */
-export async function handleReplaceAll(view: vscode.WebviewView, msg: any) {
+export async function handleReplaceAll(view: vscode.WebviewView, msg: ReplaceMessage) {
   const state = MagicSearchController.getSectionState(msg.sectionId);
   if (!state || !state.matchPositions || state.matchPositions.length === 0) {
     return;

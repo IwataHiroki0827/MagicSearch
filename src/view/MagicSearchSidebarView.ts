@@ -8,13 +8,8 @@ import { handleReplaceAll } from './handlers/handleReplaceAll';
 import { handleClearHighlight } from './handlers/handleClearHighlight';
 import { MagicSearchController } from '../controller/MagicSearchController';
 import { getLineTexts } from '../utils/SearchUtils';
-import {
-  resolveHtmlPath,
-  createWebviewUris,
-  replaceHtmlPaths,
-  logPathResolution,
-  isDevelopmentEnvironment
-} from '../utils/PathResolver';
+import { resolveHtmlPath, renderWebviewHtml } from '../utils/PathResolver';
+import { isJumpToMessage, isReplaceMessage } from '../types';
 import type { WebviewMessage, SearchMessage, SectionState } from '../types';
 
 export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
@@ -28,7 +23,8 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     this._view = view;
     // Webview を作り直すたびに、スクリプトの準備が終わるまで送らない
     this._webviewReady = false;
-    view.webview.options = { enableScripts: true };
+    // 読み込めるのは拡張の中のファイルだけ(既定ではワークスペースのファイルも読める)
+    view.webview.options = { enableScripts: true, localResourceRoots: [this._extensionUri] };
 
     // 可視性変更の監視
     view.onDidChangeVisibility(() => {
@@ -87,23 +83,24 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
         }
         break;
       case 'jumpTo':
-        handleJumpTo(view, msg);
+        if (isJumpToMessage(msg)) {
+          handleJumpTo(view, msg);
+        }
         break;
       case 'replaceOne':
-        handleReplaceOne(view, msg);
+        if (isReplaceMessage(msg)) {
+          handleReplaceOne(view, msg);
+        }
         break;
       case 'replaceAll':
-        handleReplaceAll(view, msg);
+        if (isReplaceMessage(msg)) {
+          handleReplaceAll(view, msg);
+        }
         break;
       case 'clearHighlight':
         if (msg.sectionId) {
           handleClearHighlight(msg.sectionId);
         }
-        break;
-      case 'requestStateRestore':
-        view.webview.postMessage({
-          command: 'restoreState'
-        });
         break;
       case 'webviewReady':
         console.log('Webview ready signal received');
@@ -135,18 +132,11 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     const { path: htmlPath, baseDir } = pathInfo;
     
     try {
-      let html = fs.readFileSync(htmlPath, 'utf8');
-      const uris = createWebviewUris(this._view?.webview, this._extensionUri, baseDir);
-      html = replaceHtmlPaths(html, uris);
-
-      logPathResolution(
-        htmlPath, 
-        baseDir, 
-        isDevelopmentEnvironment(this._extensionUri), 
-        uris
-      );
-
-      return html;
+      const html = fs.readFileSync(htmlPath, 'utf8');
+      if (!this._view) {
+        return null;
+      }
+      return renderWebviewHtml(html, this._view.webview, this._extensionUri, baseDir);
     } catch (error) {
       console.error('Error reading HTML file:', error);
       return null;

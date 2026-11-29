@@ -41,53 +41,18 @@ export class MagicSearchController {
   }
 
   public static async search(
-    sectionId: string,
-    query: string,
-    direction?: 'up' | 'down',
-    color: string = '#ffff00',
-    caseSensitive?: boolean,
-    word?: boolean,
-    regex?: boolean,
-    text?: string,
-    baseOffset: number = 0,
-    rangeMode?: boolean,
-    afterReplace?: boolean,
-    replacedIndex?: number,
-    replacedPosition?: { line: number; character: number },
-    replacedFileName?: string,
-    originalTotalMatches?: number,
-    includePattern?: string,
-    excludePattern?: string,
-    tabsOnlyMode?: boolean,
+    searchOptions: SearchOptions,
     progressCallback?: ProgressCallback
   ): Promise<SearchOutcome> {
+    const { sectionId, query } = searchOptions;
     // 出力パネルなどテキスト以外のエディタは使わない(範囲検索と「次の一致」の基準にだけ使う)
     const active = vscode.window.activeTextEditor;
     const editor = active && isSupportedScheme(active.document.uri) ? active : undefined;
     if (!query?.trim()) {
       return 'done';
     }
-
-    const searchOptions: SearchOptions = {
-      sectionId,
-      query,
-      direction,
-      color,
-      caseSensitive,
-      word,
-      regex,
-      text,
-      baseOffset,
-      rangeMode,
-      afterReplace,
-      replacedIndex,
-      replacedPosition,
-      replacedFileName,
-      originalTotalMatches,
-      includePattern,
-      excludePattern,
-      tabsOnlyMode
-    };
+    searchOptions.color ??= '#ffff00';
+    searchOptions.baseOffset ??= 0;
 
     try {
       await this.executeSearch(editor, searchOptions, progressCallback);

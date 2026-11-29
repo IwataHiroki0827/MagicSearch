@@ -13,6 +13,35 @@
 
 vscode に依存しない処理は `src/core/` に置く。ここは Node だけで単体テストできる。
 
+## Webview のスクリプト
+
+| ファイル | 役割 |
+|---|---|
+| `modules/stateManager.js` | セクションごとの状態、保存と復元(`vscode.setState`)、ボタンの表示(`setPressed`・`setScopeButton`・`resetSectionView`) |
+| `modules/searchHandlers.js` | 検索メッセージの組み立て(`buildSearchMessage`。ここだけで作る)、結果一覧の描画、「今の位置」だけの軽い更新 |
+| `modules/eventHandlers.js` | ボタン・入力欄の操作、セクションの追加と削除 |
+| `modules/messageHandlers.js` | 拡張から届くメッセージの処理 |
+| `sidebar_main.js` | 起動。復元とイベントの登録が終わってから `webviewReady` を送る |
+
+Webview には CSP を入れ、スクリプトは拡張の中のファイルだけを読む(インラインのスクリプトは使わない)。
+
+## 拡張と Webview のメッセージ
+
+| 向き | command | 中身 |
+|---|---|---|
+| Webview → 拡張 | `webviewReady` | 準備完了。預かっていた右クリック検索を送ってよい |
+| Webview → 拡張 | `search` | 検索語・オプション・対象(`SearchMessage`) |
+| Webview → 拡張 | `jumpTo` | 番号の一致へ移る(`JumpToMessage`) |
+| Webview → 拡張 | `replaceOne` / `replaceAll` | 置換(`ReplaceMessage`。1 件置換は画面の番号を送る) |
+| Webview → 拡張 | `getSelectionRange` / `clearHighlight` | 範囲検索の範囲を取る / セクションのハイライトを消す |
+| 拡張 → Webview | `showResults` | 検索結果の全件と行の文字列。検索できなかったときは `error` |
+| 拡張 → Webview | `setCurrentIndex` | 「今の位置」だけが変わった(↑↓・クリック) |
+| 拡張 → Webview | `updateResults` | リアルタイム検索で結果が変わった |
+| 拡張 → Webview | `addSectionWithSearch` | 右クリック検索 |
+| 拡張 → Webview | `replaceOneComplete` / `search` / `setSelectionRange` | 置換の後の再検索の依頼 / 範囲 |
+
+型と検証は `src/types/index.ts`(`isJumpToMessage`・`isReplaceMessage`)と `MagicSearchSidebarView.isSearchMessage`。
+
 ## テスト
 
 | コマンド | 中身 | VS Code の起動 |

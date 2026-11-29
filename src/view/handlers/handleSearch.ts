@@ -71,27 +71,26 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
   });
 
   try {
-    const outcome = await MagicSearchController.search(
-      searchMsg.sectionId,
-      searchMsg.text,
-      searchMsg.direction,
-      searchMsg.color,
-      searchMsg.caseSensitive,
-      searchMsg.word,
-      searchMsg.regex,
+    const outcome = await MagicSearchController.search({
+      sectionId: searchMsg.sectionId,
+      query: searchMsg.text,
+      direction: searchMsg.direction,
+      color: searchMsg.color,
+      caseSensitive: searchMsg.caseSensitive,
+      word: searchMsg.word,
+      regex: searchMsg.regex,
       text,
       baseOffset,
-      searchMsg.rangeMode,
-      searchMsg.afterReplace,
-      searchMsg.replacedIndex,
-      searchMsg.replacedPosition,
-      searchMsg.replacedFileName,
-      searchMsg.originalTotalMatches,
-      searchMsg.includePattern,
-      searchMsg.excludePattern,
-      searchMsg.tabsOnlyMode,
-      progressCallback
-    );
+      rangeMode: searchMsg.rangeMode,
+      afterReplace: searchMsg.afterReplace,
+      replacedIndex: searchMsg.replacedIndex,
+      replacedPosition: searchMsg.replacedPosition,
+      replacedFileName: searchMsg.replacedFileName,
+      originalTotalMatches: searchMsg.originalTotalMatches,
+      includePattern: searchMsg.includePattern,
+      excludePattern: searchMsg.excludePattern,
+      tabsOnlyMode: searchMsg.tabsOnlyMode
+    }, progressCallback);
 
     // 取り消された検索は結果を送らない(後から始まった検索が送る)
     if (outcome === 'cancelled') {
@@ -163,8 +162,7 @@ async function handleSearchCompletion(view: vscode.WebviewView, msg: SearchMessa
       end: item.range.end.character
     })),
     currentIndex: state.currentIndex,
-    lines,
-    searchHash: msg.text
+    lines
   };
 
   view.webview.postMessage(resultMessage);
