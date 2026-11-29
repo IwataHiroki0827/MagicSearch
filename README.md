@@ -85,6 +85,7 @@ After you edit a file, MagicSearch waits 300 ms and searches that file again wit
 - Highlights disappear as soon as the text no longer matches, and new matches are highlighted
 - The result list is updated when the number or position of matches changes
 - Files edited while a search is running are searched again as soon as it finishes
+- Files changed without being shown are searched again too, for example when **Ctrl+Z** undoes a replace-all across files. Many files changed at once are updated together
 
 ## Keyboard Shortcuts
 
