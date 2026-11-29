@@ -76,6 +76,13 @@ export function removeTempDir(): void {
 }
 
 export async function closeAllEditors(): Promise<void> {
+  // 未保存の文書があると、閉じるときに保存の確認が出てテストが止まるので、先に元に戻す
+  for (const doc of vscode.workspace.textDocuments) {
+    if (doc.isDirty && !doc.isClosed) {
+      await vscode.window.showTextDocument(doc);
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+    }
+  }
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 }
 

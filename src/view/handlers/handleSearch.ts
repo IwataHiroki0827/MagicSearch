@@ -63,7 +63,7 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
   });
 
   try {
-    await MagicSearchController.search(
+    const outcome = await MagicSearchController.search(
       searchMsg.sectionId,
       searchMsg.text,
       searchMsg.direction,
@@ -84,6 +84,11 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
       searchMsg.tabsOnlyMode,
       progressCallback
     );
+
+    // 取り消された検索は結果を送らない(後から始まった検索が送る)
+    if (outcome === 'cancelled') {
+      return;
+    }
 
     await handleSearchCompletion(view, searchMsg);
 
