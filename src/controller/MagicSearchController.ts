@@ -460,6 +460,10 @@ export class MagicSearchController {
     if (!editor || editor.document.fileName !== currentMatch.fileName) {
       const doc = await vscode.workspace.openTextDocument(currentMatch.fileName);
       editor = await vscode.window.showTextDocument(doc, { preview: false });
+      // ファイルを開いている間にセクションが消されたら、描き直さない(消したハイライトが戻り、二度と消せなくなる)
+      if (this.sectionStates.get(state.sectionId) !== state) {
+        return;
+      }
     }
 
     const currentRange = currentMatch.range;
@@ -503,6 +507,10 @@ export class MagicSearchController {
     }
     const state = this.sectionStates.get(sectionId);
     if (!state) {
+      if (deleteState) {
+        // 状態が無くてもデコレーションだけ残っていることがある(消した後に描き直された等)。dispose で全エディタから消える
+        DecorationCache.removeSection(sectionId);
+      }
       return;
     }
 
@@ -517,6 +525,20 @@ export class MagicSearchController {
       state.matchPositions = [];
       state.currentIndex = 0;
       state.showCurrent = false;
+    }
+  }
+
+  /**
+   * 画面にあるセクション(sectionIds)以外の、状態とハイライトをすべて消す。
+   * Webview を作り直したとき、画面から消す手段の無いハイライトを残さないために使う
+   */
+  public static clearSectionsExcept(sectionIds: readonly string[]): void {
+    const keep = new Set(sectionIds);
+    const ids = new Set([...this.sectionStates.keys(), ...DecorationCache.getSectionIds()]);
+    for (const id of ids) {
+      if (!keep.has(id)) {
+        this.clearHighlight(id);
+      }
     }
   }
 
@@ -545,7 +567,9 @@ export class MagicSearchController {
     if (!state?.searchParams || state.isSearching) {
       return;
     }
-    const regex = createSearchRegex(state.searchParams);
+    // 検索のたびに新しいオブジェクトになるので、読み直しの間に別の検索が始まって終わったことも見分けられる
+    const params = state.searchParams;
+    const regex = createSearchRegex(params);
     if (!regex) {
       return;
     }
@@ -560,10 +584,16 @@ export class MagicSearchController {
           ? Promise.resolve(this.searchOpenDocument(state, regex, doc))
           : this.searchClosedFile(state, regex, f);
       }));
-      batch.forEach((f, j) => byFile.set(f, results[j]));
+      // 読めなかったファイル(undefined)は、前の一致を残す
+      batch.forEach((f, j) => {
+        const found = results[j];
+        if (found) {
+          byFile.set(f, found);
+        }
+      });
     }
-    // 読み直しの間に、セクションが消されたり新しい検索が始まったりしたら書かない
-    if (this.sectionStates.get(sectionId) !== state || state.isSearching) {
+    // 読み直しの間に、セクションが消されたり別の検索が始まったり終わったりしたら書かない
+    if (!this.isSameSearch(sectionId, state, params)) {
       return;
     }
     const changed = this.replaceFileMatches(state, byFile);
@@ -577,8 +607,23 @@ export class MagicSearchController {
     return searchInText(text.slice(start, end), regex, document, start);
   }
 
-  /** 開いていないファイルをディスクから読み直して検索する。消えていれば一致なし */
-  private static async searchClosedFile(state: SectionState, regex: CompiledSearch, fileName: string): Promise<SearchMatch[]> {
+  /**
+   * セクションが、params で検索した状態のまま残っているか(消されていない・検索の途中でない・別の検索で置き換わっていない)。
+   * await の後で、古い検索の結果を書かないために使う
+   */
+  public static isSameSearch(sectionId: string, state: SectionState, params: SectionState['searchParams']): boolean {
+    return this.sectionStates.get(sectionId) === state && !state.isSearching && state.searchParams === params;
+  }
+
+  /**
+   * 開いていないファイルをディスクから読み直して検索する。消えていれば一致なし。
+   * 消えた以外の理由で読めなければ undefined(前の一致を残す。ロック中などで一致が黙って消えないように)
+   */
+  private static async searchClosedFile(
+    state: SectionState,
+    regex: CompiledSearch,
+    fileName: string
+  ): Promise<SearchMatch[] | undefined> {
     const uri = vscode.Uri.file(fileName);
     try {
       const read = await readTextFile(uri);
@@ -589,9 +634,13 @@ export class MagicSearchController {
         return this.searchOpenDocument(state, regex, await vscode.workspace.openTextDocument(uri));
       }
       return [];
-    } catch {
-      // 消された・読めないファイル(untitled の文書を閉じた後など)
-      return [];
+    } catch (error) {
+      if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') {
+        // 消されたファイル(untitled の文書を閉じた後など)
+        return [];
+      }
+      console.warn('[refreshFiles] Could not re-read', fileName, error);
+      return undefined;
     }
   }
 

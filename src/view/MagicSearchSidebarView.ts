@@ -105,6 +105,11 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
       case 'webviewReady':
         console.log('Webview ready signal received');
         this._webviewReady = true;
+        // 画面に無いセクション(Webview を作り直したときに保存した状態が失われた等)のハイライトは、
+        // 画面から消す手段が無いので、ここで消す
+        if (Array.isArray(msg.sectionIds)) {
+          MagicSearchController.clearSectionsExcept(msg.sectionIds.filter((id: unknown) => typeof id === 'string'));
+        }
         if (this._pendingSearch) {
           const { selectedText, color } = this._pendingSearch;
           this._pendingSearch = undefined;
