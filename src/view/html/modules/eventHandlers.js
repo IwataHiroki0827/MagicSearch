@@ -238,6 +238,19 @@ function bindSectionEvents(section) {
   on('replaceOne', 'click', function () { window.SearchHandlers.replaceOne(this); });
   on('replaceAll', 'click', function () { window.SearchHandlers.replaceAll(this); });
   on('resultHeader', 'click', function (event) { return toggleResultList(this, event); });
+  on('resultHeader', 'keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      toggleResultList(this, event);
+    }
+  });
+
+  // F3 / Shift+F3: セクションの中のどこにフォーカスがあっても、次 / 前の一致へ(VS Code の検索と同じ)
+  section.onkeydown = function (event) {
+    if (event.key !== 'F3') return;
+    event.preventDefault();
+    const btn = section.querySelector(event.shiftKey ? '[data-role="searchUp"]' : '[data-role="searchDown"]');
+    if (btn) moveCurrent(btn, event.shiftKey ? -1 : 1);
+  };
   section.querySelectorAll('.remove-section-btn').forEach(btn => {
     btn.onclick = function () { removeSection(this); };
   });

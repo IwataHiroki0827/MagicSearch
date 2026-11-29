@@ -4,6 +4,10 @@
 
 A powerful search extension that enables multiple simultaneous searches with color-coded highlighting for each search pattern.
 
+![MagicSearch sidebar with two search sections: "search" (case sensitive, 2 results, 2nd selected) and "results" (green highlight, replace box open, 3 results)](docs/images/sidebar-dark.png)
+
+The sidebar follows your color theme, including high contrast themes, and works in narrow sidebars.
+
 ## ✨ Key Features
 
 ### 🔍 Multi-Search
@@ -19,6 +23,7 @@ A powerful search extension that enables multiple simultaneous searches with col
 
 ### 🎨 Highlight Features
 - **Custom colors**: Assign any color to each search pattern
+- **Scrollbar marks**: Matches are also shown in the editor's scrollbar (overview ruler)
 - **All files supported**: Highlights across all open files
 - **State persistence**: Search state maintained after tab switching
 - **Auto-update**: Real-time highlight and result updates during code editing
@@ -61,7 +66,7 @@ A powerful search extension that enables multiple simultaneous searches with col
 | **[ab]** | Whole Word | Match whole words only (works with Japanese and symbols such as `$var`, also in regex mode) |
 | **.*** | Regular Expression | Use regex patterns |
 | **▼** | Replace | Enable replace mode |
-| **三** | Range Search | Search within selection |
+| **☰** | Range Search | Search within selection |
 | **📄** | Tabs Only | Search all files opened in tabs, including tabs hidden behind others (faster) |
 | **🌐** | Project Mode | Search entire project |
 
@@ -105,6 +110,8 @@ MagicSearch **automatically updates** search results during file editing.
 | **Enter** | Execute search (highlight only) |
 | **Enter in replace box** | Execute single replace |
 | **Enter in filter box** | Apply filter and search |
+| **F3 / Shift+F3** (in a section) | Go to next / previous match |
+| **Tab, then Enter / Space** | Jump to a result, fold a file, or show/hide the result list |
 
 ### Customizing Shortcuts
 Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magic Search" to customize the keybinding.

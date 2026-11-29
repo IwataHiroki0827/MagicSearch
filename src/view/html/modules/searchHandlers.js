@@ -39,23 +39,11 @@ function createFilePathElement(fullPath) {
     const span = document.createElement('span');
     span.className = 'file-name';
     span.textContent = fileName;
-    span.style.cssText = `
-      display: inline;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    `;
     return span;
   }
   
   // ファイル名と相対パスを分けて表示
   const container = document.createElement('span');
-  container.style.cssText = `
-    display: inline;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  `;
   
   const fileNameSpan = document.createElement('span');
   fileNameSpan.className = 'file-name';
@@ -136,162 +124,138 @@ function jumpTo(idx, sectionId) {
  * テキストを1行に制限し、行番号を付与
  */
 function formatLineText(text, lineNumber) {
-  if (!text || typeof text !== 'string') {
-    return `<span style="color:#666; font-style:italic;">(空行)</span> <span style="color:#888; font-size:0.9em;">${lineNumber}行目</span>`;
+  const lineLabel = `<span class="line-number">${lineNumber}行目</span>`;
+  if (!text || typeof text !== 'string' || !text.trim()) {
+    return `<span class="line-text empty-line">(空行)</span>${lineLabel}`;
   }
-  
-  // 改行を削除し、先頭・末尾の空白をトリム
+  // 改行を空白にし、前後の空白を除く。表示しきれない分は CSS が … で省く
   const singleLine = text.replace(/\r?\n/g, ' ').trim();
-  
-  // 長すぎる場合は省略
-  const maxLength = 80;
-  const displayText = singleLine.length > maxLength 
-    ? singleLine.substring(0, maxLength) + '...' 
-    : singleLine;
-  
-  // HTMLエスケープ
+  const maxLength = 300;
+  const displayText = singleLine.length > maxLength ? singleLine.substring(0, maxLength) + '…' : singleLine;
   const escapedText = displayText
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-  
-  return `<span>${escapedText}</span> <span style="color:#888; font-size:0.9em;">${lineNumber}行目</span>`;
+  return `<span class="line-text">${escapedText}</span>${lineLabel}`;
 }
 
 /**
- * 検索結果リスト・件数表示の更新（1行表示対応）
+ * 検索結果の件数・一覧の描画(一覧は作り直す)
  */
+/** Enter / Space で押せるようにする(div を role="button" にしたとき) */
+function onActivateKey(elem, handler) {
+  elem.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handler();
+    }
+  });
+}
+
 function updateResultView(sectionId) {
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const state = window.StateManager.getSectionState(sectionId);
   const statusElem = section.querySelector('[data-role="resultStatus"]');
   const focusLineElem = section.querySelector('[data-role="focusLine"]');
   const toggleIconElem = section.querySelector('[data-role="toggleIcon"]');
+  const headerElem = section.querySelector('[data-role="resultHeader"]');
   const resultList = section.querySelector('[data-role="resultList"]');
   const matches = state.matches;
   const currentIndex = state.currentIndex;
   const lines = state.lines;
   const resultOpen = state.resultOpen;
 
-  const status = (matches.length === 0)
+  statusElem.textContent = (matches.length === 0)
     ? '0件/0件'
     : `${currentIndex + 1}件目/${matches.length}件`;
-  statusElem.textContent = status;
+  statusElem.removeAttribute('title');
 
-  // フォーカス行の表示（1行形式）
+  // 一覧を閉じているときは、見出しに今の行を出す
   const focusLine = (matches.length === 0 || lines.length === 0 || lines[currentIndex] === undefined)
     ? ''
     : formatLineText(lines[currentIndex], matches[currentIndex].line + 1);
   focusLineElem.innerHTML = resultOpen ? '' : focusLine;
 
   toggleIconElem.textContent = resultOpen ? '▼' : '▲';
+  if (headerElem) headerElem.setAttribute('aria-expanded', resultOpen ? 'true' : 'false');
 
-  if (resultOpen) {
-    // スクロール位置を状態から取得（既存の位置を保持）
-    const currentScrollTop = resultList.scrollTop || state.resultScrollTop || 0;
-    
-    resultList.style.display = 'block';
-    resultList.innerHTML = '';
-
-    // ファイルごとにグループ化
-    const fileGroups = {};
-    matches.forEach((m, i) => {
-      if (!fileGroups[m.fileName]) fileGroups[m.fileName] = [];
-      fileGroups[m.fileName].push({ ...m, matchIndex: i });
-    });
-
-    Object.keys(fileGroups).forEach(fileName => {
-      // ファイルパスブロック
-      const fileBlock = document.createElement('div');
-      fileBlock.className = 'result-file-block';
-      fileBlock.style.margin = '8px 0 4px 0';
-      
-      // ファイル名ヘッダー（クリック可能）
-      const fileHeader = document.createElement('div');
-      fileHeader.className = 'file-header';
-      fileHeader.style.cssText = `
-        color: #888;
-        font-size: 0.95em;
-        font-weight: bold;
-        margin-bottom: 2px;
-        cursor: pointer;
-        user-select: none;
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        justify-content: flex-start;
-      `;
-      
-      // 表示状態を取得
-      const visibilityKey = `${sectionId}-${fileName}`;
-      const isVisible = window.StateManager.fileVisibilityStates.get(visibilityKey) ?? true;
-      
-      const toggleIcon = document.createElement('span');
-      toggleIcon.className = 'file-toggle-icon';
-      toggleIcon.textContent = isVisible ? '▼' : '▶';
-      toggleIcon.style.cssText = `
-        font-size: 0.8em;
-        min-width: 12px;
-        text-align: center;
-        flex-shrink: 0;
-      `;
-      
-      const fileNameContainer = document.createElement('div');
-      fileNameContainer.style.cssText = `
-        display: flex;
-        align-items: center;
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-      `;
-      
-      const pathElement = createFilePathElement(fileName);
-      fileNameContainer.appendChild(pathElement);
-      fileNameContainer.title = fileName; // フルパスをツールチップで表示
-      
-      fileHeader.appendChild(toggleIcon);
-      fileHeader.appendChild(fileNameContainer);
-      
-      // クリックイベントを追加
-      fileHeader.onclick = () => window.StateManager.toggleFileVisibility(sectionId, fileName, fileHeader);
-      
-      fileBlock.appendChild(fileHeader);
-
-      // 各マッチ行（1行表示）
-      fileGroups[fileName].forEach(m => {
-        const div = document.createElement('div');
-        div.className = 'result-item' + (m.matchIndex === currentIndex ? ' active' : '');
-        div.dataset.index = String(m.matchIndex);
-        div.style.marginLeft = '1em';
-        div.style.whiteSpace = 'nowrap';
-        div.style.overflow = 'hidden';
-        div.style.textOverflow = 'ellipsis';
-        
-        // 表示状態を反映
-        const visibilityKey = `${sectionId}-${fileName}`;
-        const isVisible = window.StateManager.fileVisibilityStates.get(visibilityKey) ?? true;
-        div.style.display = isVisible ? 'block' : 'none';
-        
-        // 1行形式でテキストを表示
-        div.innerHTML = formatLineText(lines[m.matchIndex], m.line + 1);
-        div.onclick = () => jumpTo(m.matchIndex, sectionId);
-        fileBlock.appendChild(div);
-      });
-
-      resultList.appendChild(fileBlock);
-    });
-    
-    // スクロール位置を復元し、状態に保存（非同期で実行してDOM更新完了後に適用）
-    setTimeout(() => {
-      resultList.scrollTop = currentScrollTop;
-      state.resultScrollTop = currentScrollTop; // 状態に保存
-    }, 0);
-  } else {
+  if (!resultOpen) {
     resultList.style.display = 'none';
     resultList.innerHTML = '';
+    return;
   }
+
+  // スクロール位置を状態から取得（既存の位置を保持）
+  const currentScrollTop = resultList.scrollTop || state.resultScrollTop || 0;
+  resultList.style.display = 'block';
+  resultList.innerHTML = '';
+
+  // ファイルごとにグループ化
+  const fileGroups = {};
+  matches.forEach((m, i) => {
+    if (!fileGroups[m.fileName]) fileGroups[m.fileName] = [];
+    fileGroups[m.fileName].push({ ...m, matchIndex: i });
+  });
+
+  Object.keys(fileGroups).forEach(fileName => {
+    const fileBlock = document.createElement('div');
+    fileBlock.className = 'result-file-block';
+
+    const isVisible = window.StateManager.fileVisibilityStates.get(`${sectionId}-${fileName}`) ?? true;
+
+    // ファイル名の見出し(クリック・Enter で、そのファイルの一致を畳む/開く)
+    const fileHeader = document.createElement('div');
+    fileHeader.className = 'file-header';
+    fileHeader.setAttribute('role', 'button');
+    fileHeader.tabIndex = 0;
+    fileHeader.setAttribute('aria-expanded', isVisible ? 'true' : 'false');
+    fileHeader.title = fileName; // フルパスをツールチップで表示
+
+    const toggleIcon = document.createElement('span');
+    toggleIcon.className = 'file-toggle-icon';
+    toggleIcon.setAttribute('aria-hidden', 'true');
+    toggleIcon.textContent = isVisible ? '▼' : '▶';
+
+    const fileNameContainer = document.createElement('span');
+    fileNameContainer.className = 'file-path-container';
+    fileNameContainer.appendChild(createFilePathElement(fileName));
+
+    fileHeader.appendChild(toggleIcon);
+    fileHeader.appendChild(fileNameContainer);
+    const toggleFile = () => window.StateManager.toggleFileVisibility(sectionId, fileName, fileHeader);
+    fileHeader.onclick = toggleFile;
+    onActivateKey(fileHeader, toggleFile);
+    fileBlock.appendChild(fileHeader);
+
+    // 一致した行(クリック・Enter でその位置へ移る)
+    fileGroups[fileName].forEach(m => {
+      const div = document.createElement('div');
+      div.className = 'result-item' + (m.matchIndex === currentIndex ? ' active' : '');
+      div.dataset.index = String(m.matchIndex);
+      div.setAttribute('role', 'button');
+      div.tabIndex = 0;
+      if (!isVisible) div.style.display = 'none';
+      div.innerHTML = formatLineText(lines[m.matchIndex], m.line + 1);
+      const jump = () => {
+        state.currentIndex = m.matchIndex;
+        updateCurrentIndexView(sectionId);
+        jumpTo(m.matchIndex, sectionId);
+      };
+      div.onclick = jump;
+      onActivateKey(div, jump);
+      fileBlock.appendChild(div);
+    });
+
+    resultList.appendChild(fileBlock);
+  });
+
+  // スクロール位置を復元し、状態に保存（非同期で実行してDOM更新完了後に適用）
+  setTimeout(() => {
+    resultList.scrollTop = currentScrollTop;
+    state.resultScrollTop = currentScrollTop;
+  }, 0);
 }
 
 /**

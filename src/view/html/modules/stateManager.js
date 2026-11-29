@@ -259,7 +259,7 @@ function toggleFileVisibility(sectionId, fileName, headerElement) {
   
   // 表示/非表示を切り替え
   matchItems.forEach(item => {
-    item.style.display = newState ? 'block' : 'none';
+    item.style.display = newState ? '' : 'none';
   });
   
   // アイコンを更新
@@ -267,6 +267,7 @@ function toggleFileVisibility(sectionId, fileName, headerElement) {
   if (icon) {
     icon.textContent = newState ? '▼' : '▶'; // ▼ = 下向き、▶ = 右向き
   }
+  headerElement.setAttribute('aria-expanded', newState ? 'true' : 'false');
 }
 
 // エクスポート

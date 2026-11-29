@@ -81,6 +81,55 @@ suite('Webview: セクション', () => {
     assert.deepStrictEqual(sb.posted.filter(m => m.command === 'jumpTo').at(-1).index, 1);
   });
 
+  test('U3: ボタンに名前があり、トグルは aria-pressed で状態を表す', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    for (const btn of s1.querySelectorAll('button')) {
+      assert.ok(btn.getAttribute('aria-label'), `${btn.outerHTML.slice(0, 60)} に aria-label`);
+    }
+    const caseBtn = sb.q(s1, 'caseBtn');
+    assert.strictEqual(caseBtn.getAttribute('aria-pressed'), 'false');
+    caseBtn.click();
+    assert.strictEqual(caseBtn.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(caseBtn.getAttribute('style'), null, '見た目は CSS に任せ、style を書かない');
+    const scope = sb.q(s1, 'scopeBtn');
+    scope.click();
+    assert.strictEqual(scope.getAttribute('aria-pressed'), 'false');
+    assert.match(scope.getAttribute('aria-label')!, /プロジェクト全体/);
+  });
+
+  test('U4: 結果の行・ファイル見出し・結果の見出しをキーボードで操作できる', () => {
+    sb = loadSidebar();
+    sb.receive({
+      command: 'showResults', sectionId: 'section-1', currentIndex: 0,
+      matches: [0, 1].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
+      lines: ['foo 0', 'foo 1'],
+    });
+    const s1 = sb.sections()[0];
+    const key = (el: Element, k: string, shiftKey = false) =>
+      el.dispatchEvent(new sb.win.KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true }));
+
+    const items = s1.querySelectorAll<HTMLElement>('.result-item');
+    assert.strictEqual(items[1].tabIndex, 0);
+    key(items[1], 'Enter');
+    assert.strictEqual(sb.posted.filter(m => m.command === 'jumpTo').at(-1).index, 1);
+
+    // F3 / Shift+F3 で次 / 前へ
+    key(sb.q(s1, 'query'), 'F3');
+    assert.strictEqual(sb.posted.filter(m => m.command === 'jumpTo').at(-1).index, 0);
+    key(sb.q(s1, 'query'), 'F3', true);
+    assert.strictEqual(sb.posted.filter(m => m.command === 'jumpTo').at(-1).index, 1);
+
+    const fileHeader = s1.querySelector<HTMLElement>('.file-header')!;
+    key(fileHeader, 'Enter');
+    assert.strictEqual(fileHeader.getAttribute('aria-expanded'), 'false');
+    assert.strictEqual(s1.querySelector<HTMLElement>('.result-item')!.style.display, 'none');
+
+    const header = sb.q(s1, 'resultHeader');
+    key(header, 'Enter');
+    assert.strictEqual(header.getAttribute('aria-expanded'), 'false');
+  });
+
   test('保存した状態から、セクションと入力を戻す', () => {
     sb = loadSidebar();
     const s1 = sb.sections()[0];
