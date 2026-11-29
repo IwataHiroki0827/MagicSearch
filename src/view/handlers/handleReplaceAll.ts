@@ -1,49 +1,34 @@
 import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 
+/**
+ * セクションの一致をすべて置換する。
+ * 1 つの WorkspaceEdit にまとめるので、対象のファイルをタブで開かず、元に戻す(Ctrl+Z)も 1 回で済む。
+ * 置換したファイルは未保存のまま残る(VS Code の検索ビューの全置換と同じ)。
+ */
 export async function handleReplaceAll(view: vscode.WebviewView, msg: any) {
   const state = MagicSearchController.getSectionState(msg.sectionId);
-  if (!state || !state.matchPositions || state.matchPositions.length === 0) return;
-
-  const fileGroups = new Map<string, { fileName: string, range: vscode.Range }[]>();
-
-  state.matchPositions.forEach(match => {
-    if (!fileGroups.has(match.fileName)) {
-      fileGroups.set(match.fileName, []);
-    }
-    fileGroups.get(match.fileName)!.push(match);
-  });
-
-  let totalReplacedCount = 0;
-
-  for (const [fileName, matches] of fileGroups) {
-    try {
-      const document = await vscode.workspace.openTextDocument(fileName);
-      const editor = await vscode.window.showTextDocument(document, {
-        preview: false,
-        preserveFocus: true
-      });
-
-      const editResult = await editor.edit(editBuilder => {
-        [...matches].reverse().forEach(match => {
-          editBuilder.replace(match.range, msg.replaceText);
-        });
-      });
-
-      if (editResult) {
-        totalReplacedCount += matches.length;
-        console.log(`[handleReplaceAll] Replaced ${matches.length} matches in ${fileName}`);
-      } else {
-        console.error(`[handleReplaceAll] Failed to edit ${fileName}`);
-      }
-
-    } catch (error) {
-      console.error(`[handleReplaceAll] Failed to replace in ${fileName}:`, error);
-      vscode.window.showErrorMessage(`Replace failed for file ${fileName}: ${error}`);
-    }
+  if (!state || !state.matchPositions || state.matchPositions.length === 0) {
+    return;
   }
 
-  console.log(`[handleReplaceAll] Total replaced: ${totalReplacedCount} matches in ${fileGroups.size} files`);
+  const replaceText = typeof msg.replaceText === 'string' ? msg.replaceText : '';
+  // 開いている文書は、その URI を使う(untitled の文書は fileName から file の URI を作れない)
+  const openUris = new Map(vscode.workspace.textDocuments.map(d => [d.fileName, d.uri] as const));
+  const edit = new vscode.WorkspaceEdit();
+  const files = new Set<string>();
+  for (const match of state.matchPositions) {
+    edit.replace(openUris.get(match.fileName) ?? vscode.Uri.file(match.fileName), match.range, replaceText);
+    files.add(match.fileName);
+  }
+  const total = state.matchPositions.length;
+
+  let ok = false;
+  try {
+    ok = await vscode.workspace.applyEdit(edit);
+  } catch (error) {
+    console.error('[handleReplaceAll] Failed to apply edit:', error);
+  }
 
   MagicSearchController.clearHighlight(msg.sectionId);
 
@@ -53,11 +38,9 @@ export async function handleReplaceAll(view: vscode.WebviewView, msg: any) {
     direction: undefined
   });
 
-  if (totalReplacedCount > 0) {
-    vscode.window.showInformationMessage(
-      `${totalReplacedCount} replacements completed in ${fileGroups.size} files`
-    );
+  if (ok) {
+    vscode.window.showInformationMessage(`${total} replacements completed in ${files.size} files`);
   } else {
-    vscode.window.showWarningMessage('No items found to replace');
+    vscode.window.showErrorMessage('Replace all failed');
   }
 }

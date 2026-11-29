@@ -47,6 +47,8 @@ export interface SearchScope {
 export interface SearchMatch {
   fileName: string;
   range: vscode.Range;
+  /** 一致した行の文字列(結果一覧に出す。長い行は先頭だけ) */
+  lineText?: string;
 }
 
 /**

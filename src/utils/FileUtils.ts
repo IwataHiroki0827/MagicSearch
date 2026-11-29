@@ -12,6 +12,31 @@ export function isSupportedScheme(uri: vscode.Uri): boolean {
   return uri.scheme === 'file' || uri.scheme === 'untitled';
 }
 
+/** 開いている文書(タブが無くても拡張ホストに読み込まれているもの)を探す */
+export function findOpenDocument(uri: vscode.Uri): vscode.TextDocument | undefined {
+  const key = uri.toString();
+  return vscode.workspace.textDocuments.find(d => d.uri.toString() === key);
+}
+
+const utf8 = new TextDecoder('utf-8');
+
+/**
+ * ファイルを UTF-8 の文字列として読む。大きすぎるファイルと、中身がバイナリのファイルは undefined。
+ * (UTF-8 以外の文字コードのファイルは文字化けしたまま検索される。開いている文書は VS Code の解釈を使う)
+ */
+export async function readTextFile(uri: vscode.Uri): Promise<string | undefined> {
+  const bytes = await vscode.workspace.fs.readFile(uri);
+  if (bytes.byteLength > CONFIG.PERFORMANCE.MAX_FILE_SIZE_MB * 1024 * 1024) {
+    return undefined;
+  }
+  // 先頭 8KB に NUL があればバイナリとみなす(git や grep と同じ考え方)
+  const head = bytes.subarray(0, 8192);
+  if (head.includes(0)) {
+    return undefined;
+  }
+  return utf8.decode(bytes);
+}
+
 export function applyUserFilters(
   uris: vscode.Uri[],
   includePattern?: string,

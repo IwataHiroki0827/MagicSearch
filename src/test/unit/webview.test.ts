@@ -59,6 +59,28 @@ suite('Webview: セクション', () => {
     assert.ok(sb.posted.some(m => m.command === 'search' && m.text === 'hello' && m.sectionId === 'section-2'));
   });
 
+  test('P2: 「今の位置」だけが変わったときは、結果一覧を作り直さず印を付け替える', () => {
+    sb = loadSidebar();
+    sb.receive({
+      command: 'showResults', sectionId: 'section-1', currentIndex: 0,
+      matches: [0, 1, 2].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
+      lines: ['foo 0', 'foo 1', 'foo 2'],
+    });
+    const s1 = sb.sections()[0];
+    const items = () => [...s1.querySelectorAll<HTMLElement>('.result-item')];
+    const before = items();
+    assert.ok(before[0].classList.contains('active'));
+
+    sb.q(s1, 'searchDown').click();
+    sb.receive({ command: 'setCurrentIndex', sectionId: 'section-1', currentIndex: 1 });
+    const after = items();
+    assert.strictEqual(after[1], before[1], '同じ DOM の要素のまま');
+    assert.ok(after[1].classList.contains('active'));
+    assert.ok(!after[0].classList.contains('active'));
+    assert.match(sb.q(s1, 'resultStatus').textContent!, /^2件目\/3件/);
+    assert.deepStrictEqual(sb.posted.filter(m => m.command === 'jumpTo').at(-1).index, 1);
+  });
+
   test('保存した状態から、セクションと入力を戻す', () => {
     sb = loadSidebar();
     const s1 = sb.sections()[0];

@@ -7,6 +7,7 @@ import { handleReplaceOne } from './handlers/handleReplaceOne';
 import { handleReplaceAll } from './handlers/handleReplaceAll';
 import { handleClearHighlight } from './handlers/handleClearHighlight';
 import { MagicSearchController } from '../controller/MagicSearchController';
+import { getLineTexts } from '../utils/SearchUtils';
 import {
   resolveHtmlPath,
   createWebviewUris,
@@ -67,8 +68,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
 
   private setupMessageHandler(view: vscode.WebviewView): void {
     view.webview.onDidReceiveMessage((msg: WebviewMessage) => {
-      console.log('Received message:', JSON.stringify(msg, null, 2));
-      
       this.handleMessage(view, msg);
     });
   }
@@ -178,7 +177,7 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
     }
 
     // 行テキストを取得（メモリ効率のため必要な行のみ）
-    const lines = await this.getLineTexts(state.matchPositions);
+    const lines = await getLineTexts(state.matchPositions);
 
     view.webview.postMessage({
       command: 'updateResults',
@@ -193,38 +192,6 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
       })),
       lines
     });
-  }
-
-  private async getLineTexts(matches: any[]): Promise<string[]> {
-    const lines: string[] = [];
-    const documentCache = new Map<string, vscode.TextDocument>();
-
-    for (const match of matches) {
-      if (!match?.fileName || !match.range) {
-        lines.push('');
-        continue;
-      }
-
-      try {
-        // ドキュメントをキャッシュから取得または開く
-        let doc = documentCache.get(match.fileName);
-        if (!doc) {
-          doc = await vscode.workspace.openTextDocument(match.fileName);
-          documentCache.set(match.fileName, doc);
-        }
-
-        const lineNum = match.range.start.line;
-        if (lineNum >= 0 && lineNum < doc.lineCount) {
-          lines.push(doc.lineAt(lineNum).text);
-        } else {
-          lines.push('');
-        }
-      } catch {
-        lines.push('');
-      }
-    }
-
-    return lines;
   }
 
   private getErrorHtml(): string {

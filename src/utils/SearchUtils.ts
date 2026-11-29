@@ -1,15 +1,21 @@
 import * as vscode from 'vscode';
 import { buildSearchRegex, SearchQuery } from '../core/regex';
 import { findMatchOffsets } from '../core/matcher';
+import { LineIndex } from '../core/lineIndex';
 import { compareLocations, indexAfter, stepIndex, MatchLocation } from '../core/ordering';
+import type { SearchMatch } from '../types';
+
+export type { SearchMatch };
 
 /**
  * vscode の型(Range・TextDocument)と core の純粋なロジックをつなぐ薄い層。
  */
 
-export interface SearchMatch {
-  fileName: string;
-  range: vscode.Range;
+/** 結果一覧に出す行の文字列の長さの上限(長い 1 行のファイルでメモリと送信量を抑える) */
+export const MAX_LINE_PREVIEW = 500;
+
+function preview(line: string): string {
+  return line.length > MAX_LINE_PREVIEW ? line.slice(0, MAX_LINE_PREVIEW) : line;
 }
 
 export type SearchParams = SearchQuery;
@@ -29,19 +35,67 @@ export function createSearchRegex(params: SearchParams): CompiledSearch | null {
   return { regex: result.regex, wholeWord: result.wholeWord };
 }
 
+/** 開いている TextDocument の中を検索する */
 export function searchInText(
   text: string,
   search: CompiledSearch,
   document: vscode.TextDocument,
   baseOffset: number = 0
 ): SearchMatch[] {
-  return findMatchOffsets(text, search.regex, { wholeWord: search.wholeWord }).map(({ start, end }) => ({
-    fileName: document.fileName,
-    range: new vscode.Range(
-      document.positionAt(baseOffset + start),
-      document.positionAt(baseOffset + end)
-    ),
-  }));
+  return findMatchOffsets(text, search.regex, { wholeWord: search.wholeWord }).map(({ start, end }) => {
+    const startPos = document.positionAt(baseOffset + start);
+    return {
+      fileName: document.fileName,
+      range: new vscode.Range(startPos, document.positionAt(baseOffset + end)),
+      lineText: preview(document.lineAt(startPos.line).text),
+    };
+  });
+}
+
+/**
+ * 開いていないファイルの中身(文字列)を検索する。TextDocument を作らない
+ * (作ると拡張ホストのメモリが増え、言語の拡張が解析を始める)
+ */
+export function searchInRawText(text: string, search: CompiledSearch, fileName: string): SearchMatch[] {
+  const offsets = findMatchOffsets(text, search.regex, { wholeWord: search.wholeWord });
+  if (offsets.length === 0) {
+    return [];
+  }
+  const index = new LineIndex(text);
+  return offsets.map(({ start, end }) => {
+    const s = index.positionAt(start);
+    const e = index.positionAt(end);
+    return {
+      fileName,
+      range: new vscode.Range(s.line, s.character, e.line, e.character),
+      lineText: preview(index.lineText(s.line)),
+    };
+  });
+}
+
+/**
+ * 結果一覧に出す行の文字列。一致が持っていればそれを使い、無ければファイルごとに 1 回だけ開いて取る
+ */
+export async function getLineTexts(matches: SearchMatch[]): Promise<string[]> {
+  const docs = new Map<string, vscode.TextDocument | null>();
+  const lines: string[] = [];
+  for (const m of matches) {
+    if (m.lineText !== undefined) {
+      lines.push(m.lineText);
+      continue;
+    }
+    if (!docs.has(m.fileName)) {
+      try {
+        docs.set(m.fileName, await vscode.workspace.openTextDocument(m.fileName));
+      } catch {
+        docs.set(m.fileName, null);
+      }
+    }
+    const doc = docs.get(m.fileName);
+    const line = m.range.start.line;
+    lines.push(doc && line < doc.lineCount ? preview(doc.lineAt(line).text) : '');
+  }
+  return lines;
 }
 
 export function toLocation(m: SearchMatch): MatchLocation {

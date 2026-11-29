@@ -50,6 +50,12 @@ function setupMessageHandlers() {
       }
     }
 
+    // ↑↓・結果のクリックで「今の位置」だけが変わった
+    if (msg.command === 'setCurrentIndex') {
+      state.currentIndex = msg.currentIndex;
+      window.SearchHandlers.updateCurrentIndexView(msg.sectionId);
+    }
+
     // リアルタイム更新：差分のみ更新
     if (msg.command === 'updateResults') {
       handleIncrementalUpdate(msg.sectionId, msg.matches, msg.totalMatches, msg.currentIndex, msg.lines);
