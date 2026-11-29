@@ -1,0 +1,2 @@
+# テストの期待値(行・桁)を OS に依らず同じにする
+test-fixtures/** text eol=lf
