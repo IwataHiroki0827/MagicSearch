@@ -21,3 +21,10 @@ vscode に依存しない処理は `src/core/` に置く。ここは Node だけ
 | `npm test` | `src/test/suite/` の統合テスト。テスト用の VS Code を起動し、`test-fixtures/workspace` を開いて拡張側の処理を呼ぶ | する |
 
 型検査は `npx tsc -p . --noEmit`、lint は `npm run lint`。
+
+## Webview のプレビュー
+
+`node scripts/build-webview-preview.js` で、サイドバーの画面を VS Code を起動せずにブラウザで開けるページを
+`out/preview/{dark,light,hc}.html` に作る。VS Code のテーマ変数と `acquireVsCodeApi()` の偽物を差し込み、
+検索の要求には見本のファイルから作った結果で答える。`file://` では読み込めないので、
+`python -m http.server` などで配信して開く。ページの `window.__demo()` は、スクリーンショット用の見本操作をする。
