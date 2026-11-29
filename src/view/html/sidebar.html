@@ -1,4 +1,4 @@
-<html>
+<html lang="ja">
   <head>
     <meta charset="utf-8">
     <link rel="stylesheet" href="sidebar.css">
@@ -6,77 +6,72 @@
   <body>
     <div id="sections">
       <div class="section-frame" data-section-id="section-1">
-        <button class="remove-section-btn" title="このセクションを削除">×</button>
+        <button class="remove-section-btn icon-btn" title="このセクションを削除" aria-label="このセクションを削除">×</button>
         <div class="option-frame">
-          <div style="display: flex; gap: 4px; align-items: center;">
+          <div class="row">
             <button
-              class="replace-toggle-btn"
-              title="置換機能の表示/非表示"
+              class="replace-toggle-btn icon-btn"
+              title="置換の表示/非表示"
+              aria-label="置換の表示/非表示"
+              aria-expanded="false"
               data-role="replaceToggleBtn"
             >⮟</button>
             <input
               type="text"
-              placeholder="input text"
+              placeholder="検索する文字列"
+              aria-label="検索する文字列(Enter で検索)"
               class="ms-input"
               data-role="query"
             />
-            <button class="ms-btn" title="検索実行" data-role="searchBtn">🔍</button>
-            <button class="ms-btn" data-role="searchDown">↓</button>
-            <button class="ms-btn" data-role="searchUp">↑</button>
-            <button class="ms-btn" title="範囲検索" data-role="rangeBtn">&#9776;</button>
+            <button class="ms-btn" title="検索(Enter)" aria-label="検索" data-role="searchBtn">🔍</button>
+            <button class="ms-btn" title="次の一致(F3)" aria-label="次の一致" data-role="searchDown">↓</button>
+            <button class="ms-btn" title="前の一致(Shift+F3)" aria-label="前の一致" data-role="searchUp">↑</button>
+            <button class="ms-btn" title="選択範囲の中だけを検索" aria-label="選択範囲の中だけを検索" aria-pressed="false" data-role="rangeBtn">&#9776;</button>
           </div>
-          <div class="replace-box" style="display:none; flex:1 1 0; align-items:center; gap:4px; margin: 8px 0; padding-left: calc(1em + 4px);" data-role="replaceBox">
-            <input type="text" placeholder="replace text" class="ms-input" data-role="replaceText" />
-            <button title="現在の単語を置換" class="ms-btn" data-role="replaceOne">
-              <img alt="ReplaceOne" data-role="replaceOneImg" />
+          <div class="row replace-box" style="display:none;" data-role="replaceBox">
+            <input type="text" placeholder="置換後の文字列" aria-label="置換後の文字列(Enter で 1 件置換)" class="ms-input" data-role="replaceText" />
+            <button title="今の一致を置換(Enter)" aria-label="今の一致を置換" class="ms-btn" data-role="replaceOne">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 7a5 5 0 0 1 9.5-2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M13 2v3.2H9.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="10" width="8" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
             </button>
-            <button title="すべて置換" class="ms-btn" data-role="replaceAll">
-              <img alt="ReplaceAll" data-role="replaceAllImg" />
+            <button title="すべて置換" aria-label="すべて置換" class="ms-btn" data-role="replaceAll">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 6a5 5 0 0 1 9.5-2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M13 1v3.2H9.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="1.5" y="9" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="8.5" y="9" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
             </button>
-            <span style="display:inline-block; width:2em; min-width:2em;"></span>
           </div>
-          <div style="display: flex; align-items: center; gap: 4px;">
-            <label style="margin:0; font-size: 1em; line-height: 2em; height: 2em; display: flex; align-items: center;">color:</label>
-            <input type="color" value="#ffff00" class="color-input" data-role="highlightColor" />
-            <button class="ms-btn" data-role="caseBtn">Aa</button>
-            <button class="ms-btn" data-role="wordBtn">[ab]</button>
-            <button class="ms-btn" data-role="regexBtn">.*</button>
-            <button class="ms-btn" title="検索対象: タブ表示ファイルのみ / プロジェクト全体" data-role="scopeBtn">📄</button>
+          <div class="row">
+            <label class="row-label">色</label>
+            <input type="color" value="#ffff00" class="color-input" title="ハイライトの色" aria-label="ハイライトの色" data-role="highlightColor" />
+            <button class="ms-btn" title="大文字と小文字を区別する" aria-label="大文字と小文字を区別する" aria-pressed="false" data-role="caseBtn">Aa</button>
+            <button class="ms-btn" title="単語単位で検索する" aria-label="単語単位で検索する" aria-pressed="false" data-role="wordBtn">[ab]</button>
+            <button class="ms-btn" title="正規表現を使う" aria-label="正規表現を使う" aria-pressed="false" data-role="regexBtn">.*</button>
+            <button class="ms-btn" title="検索対象: タブで開いているファイルのみ (クリックでプロジェクト全体に切り替え)" aria-label="検索対象: タブで開いているファイルのみ" aria-pressed="true" data-role="scopeBtn">📄</button>
           </div>
-          <div style="display: flex; align-items: center; gap: 4px; margin-top: 4px;">
-            <label style="margin:0; font-size: 0.9em; line-height: 2em; height: 2em; display: flex; align-items: center; min-width: 60px;">include:</label>
-            <input type="text" placeholder="*.ts,*.js (Press Enter to apply)" class="ms-input" data-role="includePattern" style="flex: 1;" />
+          <div class="row">
+            <label class="row-label">include</label>
+            <input type="text" placeholder="*.ts,*.js (Enter で適用)" aria-label="対象にするファイル(カンマ区切り、Enter で適用)" class="ms-input" data-role="includePattern" />
           </div>
-          <div style="display: flex; align-items: center; gap: 4px; margin-top: 2px;">
-            <label style="margin:0; font-size: 0.9em; line-height: 2em; height: 2em; display: flex; align-items: center; min-width: 60px;">exclude:</label>
-            <input type="text" placeholder="node_modules,*.min.js (Press Enter to apply)" class="ms-input" data-role="excludePattern" style="flex: 1;" />
+          <div class="row">
+            <label class="row-label">exclude</label>
+            <input type="text" placeholder="node_modules,*.min.js (Enter で適用)" aria-label="対象から外すファイル(カンマ区切り、Enter で適用)" class="ms-input" data-role="excludePattern" />
           </div>
         </div>
         <div class="result-frame">
-          <div class="result-header" data-role="resultHeader">
-            <span data-role="resultStatus">0件/0件</span>
+          <div class="result-header" role="button" tabindex="0" aria-expanded="true" title="結果一覧の表示/非表示" data-role="resultHeader">
+            <span data-role="resultStatus" aria-live="polite">0件/0件</span>
             <span data-role="focusLine"></span>
-            <span data-role="toggleIcon">▼</span>
+            <span data-role="toggleIcon" aria-hidden="true">▼</span>
           </div>
           <div class="result-list" style="display:block;" data-role="resultList"></div>
         </div>
       </div>
-      <!-- セクション追加ボタンをセクションの下・右上に配置 -->
       <div class="add-section-btn-wrapper">
-        <button class="add-section-btn" title="セクションを追加">＋</button>
+        <button class="add-section-btn" title="セクションを追加" aria-label="セクションを追加">＋</button>
       </div>
     </div>
-    
-    
-    
+
     <script src="modules/stateManager.js"></script>
-    
     <script src="modules/searchHandlers.js"></script>
-    
     <script src="modules/eventHandlers.js"></script>
-    
     <script src="modules/messageHandlers.js"></script>
-    
     <script src="sidebar_main.js"></script>
   </body>
 </html>

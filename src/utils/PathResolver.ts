@@ -73,9 +73,5 @@ export function renderWebviewHtml(
 
   return html
     .replace(/(src|href)="((?:modules\/)?[\w.-]+\.(?:js|css))"/g, (_m, attr, rel) => `${attr}="${toUri(htmlBase, rel)}"`)
-    .replace(/data-role="(replaceOneImg|replaceAllImg)"/g, (_m, role) => {
-      const file = role === 'replaceOneImg' ? 'ReplaceOne.png' : 'ReplaceAll.png';
-      return `data-role="${role}" src="${toUri(vscode.Uri.joinPath(extensionUri, 'media'), file)}"`;
-    })
     .replace(/<head>/, `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}">`);
 }

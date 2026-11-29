@@ -40,7 +40,10 @@ export class DecorationCache {
     // 新しいデコレーションを作成
     const decoration = vscode.window.createTextEditorDecorationType({
       backgroundColor: color + '66',
-      borderRadius: '2px'
+      borderRadius: '2px',
+      // スクロールバー(概要ルーラー)にも一致の位置を出す
+      overviewRulerColor: color + 'cc',
+      overviewRulerLane: vscode.OverviewRulerLane.Center
     });
     this.highlightCache.set(sectionId, { decoration, color });
     console.log(`[DecorationCache] Created new highlight decoration for section: ${sectionId}, color: ${color}`);

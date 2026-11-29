@@ -1,153 +1,203 @@
-/* --- MagicSearch サイドバー全体の枠 --- */
+/*
+ * MagicSearch サイドバー
+ * 色はすべて VS Code のテーマ変数から取る(ライト・ダーク・ハイコントラストで同じ作りのまま見えるように)。
+ */
+
+body {
+  padding: 0 8px;
+}
+
+/* --- セクション --- */
 .section-frame {
-  border: 1px solid var(--vscode-editorWidget-border, #c8c8c8);
-  border-radius: 8px;
-  margin: 10px 0;
-  padding: 10px;
-  background: var(--vscode-editorWidget-background, #f3f3f3);
   position: relative;
-}
-
-/* --- オプションエリア（検索ボックスやボタン） --- */
-.option-frame {
-  border: 1px solid var(--vscode-input-border, #c8c8c8);
+  margin: 8px 0;
+  padding: 22px 8px 8px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
   border-radius: 6px;
-  padding: 8px;
-  margin-bottom: 10px;
-  background: var(--vscode-input-background, #f3f3f3);
+  background: var(--vscode-editorWidget-background);
 }
 
-/* --- ボタン共通 --- */
-.ms-btn {
-  height: 2em;
-  min-width: 2em;
-  padding: 0;
-  border: none;
-  background: #fff;
-  border-radius: 4px;
+.option-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  aspect-ratio: 1/1;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
-}
-.ms-btn img {
-  height: 100%;
-  width: auto;
-  pointer-events: none;
-}
-.ms-btn:active {
-  background: #f0f0f0;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.08) inset;
-  transform: translateY(1px) scale(0.97);
+  gap: 2px;
+  min-width: 0;
 }
 
-/* --- 置換トグルボタンのみ個別 --- */
-.replace-toggle-btn {
-  height: 2em;
-  width: 1em;
-  padding: 0;
-  border: none;
-  background: #fff;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1/1;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
-}
-.replace-toggle-btn:active {
-  background: #f0f0f0;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.08) inset;
-  transform: translateY(1px) scale(0.97);
+.row-label {
+  flex: 0 0 auto;
+  min-width: 4.2em;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
 }
 
-/* --- テキストボックス --- */
+.replace-box {
+  padding-left: 22px;
+}
+
+/* --- 入力欄 --- */
 .ms-input {
   flex: 1 1 0;
   min-width: 0;
   box-sizing: border-box;
-  height: 2em;
-}
-
-/* --- カラー入力 --- */
-.color-input {
-  height: 2em;
-  padding: 0;
-  border: none;
-  background: none;
-}
-
-/* --- 検索結果エリア --- */
-.result-frame {
-  border: 1px solid var(--vscode-sideBarSectionHeader-border, #e7e7e7);
-  border-radius: 6px;
-  padding: 8px;
-  background: var(--vscode-sideBar-background, #f8f8f8);
-  /* 枠からはみ出さないように */
-  overflow: hidden;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-/* --- 検索結果リスト --- */
-.result-list {
-  margin-top: 8px;
-  /* スクロール性能を向上 */
-  contain: layout style paint;
-}
-
-/* --- 検索結果1件ごとの表示（1行表示対応） --- */
-.result-item {
-  cursor: pointer;
+  height: 24px;
   padding: 2px 4px;
-  border-radius: 4px;
-  transition: background-color 0.2s ease;
-  /* 1行表示のためのスタイル */
-  white-space: nowrap;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.ms-input::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.ms-input:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.color-input {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  background: none;
+  cursor: pointer;
+}
+
+/* --- ボタン(VS Code の検索ウィジェットのトグルに合わせる) --- */
+.ms-btn,
+.icon-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.ms-btn:hover,
+.icon-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+}
+
+.ms-btn:focus-visible,
+.icon-btn:focus-visible,
+.result-header:focus-visible,
+.file-header:focus-visible,
+.result-item:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* 有効なトグル(Aa・[ab]・.*・☰・📄) */
+.ms-btn[aria-pressed="true"] {
+  color: var(--vscode-inputOption-activeForeground);
+  background: var(--vscode-inputOption-activeBackground);
+  border-color: var(--vscode-inputOption-activeBorder);
+}
+
+.ms-btn svg {
+  display: block;
+}
+
+.replace-toggle-btn {
+  min-width: 20px;
+  padding: 0;
+}
+
+/* --- セクションの削除・追加 --- */
+.remove-section-btn {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 20px;
+  height: 20px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.remove-section-btn:hover {
+  color: var(--vscode-errorForeground);
+}
+
+.add-section-btn-wrapper {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 0 12px;
+}
+
+.add-section-btn {
+  min-width: 28px;
+  height: 26px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.add-section-btn:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.add-section-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+/* --- 検索結果 --- */
+.result-frame {
+  box-sizing: border-box;
+  max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  /* GPUアクセラレーションを有効化 */
-  will-change: background-color;
-  transform: translateZ(0);
-  /* 行の高さを統一 */
-  line-height: 1.4;
-  min-height: 1.4em;
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
+  padding-top: 6px;
 }
 
-/* --- アクティブな検索結果（1行表示対応） --- */
-.result-item.active {
-  background: var(--vscode-list-activeSelectionBackground, #007acc22);
-  font-weight: bold;
-  border-left: 3px solid var(--vscode-list-activeSelectionForeground, #007acc);
-  padding-left: 1px; /* ボーダー分調整 */
-}
-
-/* --- 検索結果ホバー時 --- */
-.result-item:hover {
-  background: var(--vscode-list-hoverBackground, #e0e0e0);
-}
-
-/* --- 検索結果ヘッダー --- */
 .result-header {
-  color: var(--vscode-sideBarSectionHeader-foreground, #333);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 2px;
+  border-radius: 2px;
   cursor: pointer;
   user-select: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  /* 枠からはみ出さないように */
-  overflow: hidden;
-  max-width: 100%;
-  box-sizing: border-box;
+}
+
+.result-header:hover {
+  background: var(--vscode-list-hoverBackground);
 }
 
 .result-header [data-role="resultStatus"] {
   flex-shrink: 0;
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .result-header [data-role="focusLine"] {
@@ -161,251 +211,104 @@
 .result-header [data-role="toggleIcon"] {
   flex-shrink: 0;
   margin-left: auto;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
 }
 
-/* --- フォーカス行表示（1行表示対応） --- */
-.result-frame [data-role="focusLine"] {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.4;
-  min-height: 1.4em;
-  padding: 2px 0;
-  /* 枠からはみ出さないように */
-  max-width: 100%;
-  box-sizing: border-box;
-  word-break: break-all;
+.result-list {
+  margin-top: 4px;
+  contain: layout style paint;
 }
 
-/* --- 丸いカラーサンプル --- */
-.round-color {
-  width: 2em;
-  height: 2em;
-  border-radius: 50%;
-  padding: 0;
-  border: none;
-  background: none;
-  overflow: hidden;
-}
-
-/* --- セクション削除ボタン --- */
-.remove-section-btn {
-  position: absolute;
-  top: -0.8em;
-  right: -0.8em;
-  width: 1.6em;
-  height: 1.6em;
-  border: none;
-  border-radius: 50%;
-  background: #fff;
-  color: #888;
-  font-size: 1.2em;
-  cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.10);
-  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
-  z-index: 10;
-}
-.remove-section-btn:active {
-  background: #f0f0f0;
-  color: #c00;
-  transform: translateY(1px) scale(0.97);
-}
-
-/* --- セクション追加ボタン --- */
-.add-section-btn-wrapper {
-  position: relative;
-  height: 2.5em;
-}
-
-.add-section-btn {
-  position: absolute;
-  top: 0.5em;
-  right: 0.5em;
-  width: 2em;
-  height: 2em;
-  border-radius: 4px;
-  background: var(--vscode-button-background, #007acc);
-  border: 1.5px solid var(--vscode-button-border, #4444);
-  font-size: 1.2em;
-  color: var(--vscode-button-foreground, #fff);
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-  transition: background 0.2s, box-shadow 0.1s, transform 0.07s;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.add-section-btn:active {
-  background: var(--vscode-button-hoverBackground, #005a9e);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.08) inset;
-  transform: translateY(1px) scale(0.97);
-}
-
-/* --- ファイルヘッダーのホバー効果 --- */
-.file-header:hover {
-  background: var(--vscode-list-hoverBackground, #e0e0e0);
-  border-radius: 2px;
-  padding: 2px 4px;
-  margin: -2px -4px;
-}
-
-/* --- WebView全体のスクロールバー領域を常に確保 --- */
-html{
-  min-width: 340px;
-  min-height: 300px;
-  box-sizing: border-box;
-  /* 常に縦スクロールバーのスペースを確保（Windows/macOS両対応） */
-  overflow-y: scroll;
-}
-
-/* パフォーマンス改善用スタイル追加 */
-
-/* プログレスバー関連 */
-.search-progress {
-  margin: 4px 0;
-  background: var(--vscode-progressBar-background, #e0e0e0);
-  border-radius: 2px;
-  height: 4px;
-  position: relative;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--vscode-progressBar-background, #007acc);
-  width: 0%;
-  transition: width 0.3s ease;
-}
-
-.progress-text {
-  font-size: 0.8em;
-  color: var(--vscode-descriptionForeground, #666);
-  margin-top: 2px;
-}
-
-/* 大量結果表示の警告メッセージ */
-.large-results-warning {
-  padding: 8px;
-  background: var(--vscode-inputValidation-warningBackground, #fff3cd);
-  border: 1px solid var(--vscode-inputValidation-warningBorder, #ffeaa7);
-  border-radius: 4px;
-  margin-bottom: 8px;
-  font-size: 0.9em;
-}
-
-/* 大量データ用の最適化されたリスト表示 */
 .result-file-block {
-  margin: 8px 0 4px 0;
-  /* レイアウト最適化 */
+  margin: 6px 0 2px;
   contain: layout style;
 }
 
 .file-header {
-  color: var(--vscode-sideBarSectionHeader-foreground, #888);
-  font-size: 0.9em;
-  font-weight: bold;
-  margin-bottom: 2px;
-  cursor: pointer;
-  user-select: none;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-  transition: background-color 0.15s ease;
+  gap: 4px;
   min-width: 0;
   overflow: hidden;
+  padding: 1px 2px;
+  border-radius: 2px;
+  font-size: 0.92em;
+  cursor: pointer;
+  user-select: none;
 }
 
-/* --- ファイルパス表示の改善 --- */
+.file-header:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
 .file-header .file-name {
-  font-weight: bold;
-  color: var(--vscode-sideBarSectionHeader-foreground, #333);
-  display: inline;
+  font-weight: 600;
 }
 
 .file-header .file-path {
-  color: var(--vscode-descriptionForeground, #666);
-  font-weight: normal;
-  font-size: 0.85em;
-  opacity: 0.8;
-  display: inline;
-}
-
-/* ファイル切り替えアイコン */
-.file-toggle-icon {
-  font-size: 0.8em;
-  min-width: 12px;
-  text-align: center;
-  transition: transform 0.2s ease;
-  flex-shrink: 0;
-  margin-right: 2px;
-}
-
-/* 結果カウント表示の改善 */
-.result-count {
-  font-size: 0.8em;
-  color: var(--vscode-descriptionForeground, #666);
-  margin-left: 4px;
-  font-weight: normal;
-}
-
-/* ファイル別結果の折りたたみ状態の視覚的改善 */
-.file-header.collapsed .file-toggle-icon {
-  transform: rotate(-90deg);
-}
-
-.file-header.expanded .file-toggle-icon {
-  transform: rotate(0deg);
-}
-
-/* ローディング状態のアニメーション */
-@keyframes searchPulse {
-  0% { opacity: 0.6; }
-  50% { opacity: 1; }
-  100% { opacity: 0.6; }
-}
-
-.searching .result-frame {
-  animation: searchPulse 1.5s ease-in-out infinite;
-}
-
-/* 検索中インジケーター */
-.search-indicator {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--vscode-progressBar-background, #007acc);
-  border-top: 2px solid transparent;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-left: 8px;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-/* レスポンシブ対応 */
-@media (max-width: 400px) {
-  .result-item {
-    padding: 1px 2px;
-    font-size: 0.9em;
-  }
-}
-
-/* 1行表示用の追加スタイル */
-.result-item span:first-child {
-  /* テキスト部分のスタイル */
-  display: inline;
-}
-
-.result-item span:last-child {
-  /* 行番号部分のスタイル */
-  float: right;
-  color: #888;
+  color: var(--vscode-descriptionForeground);
   font-size: 0.9em;
-  font-weight: normal;
-  margin-left: 8px;
+}
+
+.file-path-container {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-toggle-icon {
+  flex-shrink: 0;
+  min-width: 12px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.8em;
+  text-align: center;
+}
+
+.result-item {
+  display: flex;
+  gap: 8px;
+  margin-left: 14px;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.result-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.result-item.active {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+  border-color: var(--vscode-list-focusOutline, transparent);
+}
+
+.result-item .line-text,
+.focus-line .line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--vscode-editor-font-family);
+}
+
+.line-number {
+  flex-shrink: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+.result-item.active .line-number {
+  color: inherit;
+}
+
+.empty-line {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
 }

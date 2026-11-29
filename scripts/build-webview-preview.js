@@ -193,7 +193,6 @@ function build() {
   const src = fs.readFileSync(path.join(htmlDir, 'sidebar.html'), 'utf-8');
   const stamp = Date.now(); // ブラウザのキャッシュを避ける
   const rel = (p) => path.relative(outDir, path.join(htmlDir, p)).replace(/\\/g, '/') + `?v=${stamp}`;
-  const mediaRel = (p) => path.relative(outDir, path.join(root, 'media', p)).replace(/\\/g, '/');
   for (const [name, theme] of Object.entries(THEMES)) {
     const vars = Object.entries(theme.vars).map(([k, v]) => `--vscode-${k}: ${v};`).join(' ');
     // VS Code が Webview に入れる既定のスタイル(要点だけ)
@@ -201,9 +200,7 @@ function build() {
     let html = src
       .replace(/(<link[^>]*href=")sidebar\.css"/, `$1${rel('sidebar.css')}"`)
       .replace(/src="modules\/([^"]+)"/g, (_m, f) => `charset="utf-8" src="${rel('modules/' + f)}"`)
-      .replace('src="sidebar_main.js"', `charset="utf-8" src="${rel('sidebar_main.js')}"`)
-      .replace('data-role="replaceOneImg"', `data-role="replaceOneImg" src="${mediaRel('ReplaceOne.png')}"`)
-      .replace('data-role="replaceAllImg"', `data-role="replaceAllImg" src="${mediaRel('ReplaceAll.png')}"`);
+      .replace('src="sidebar_main.js"', `charset="utf-8" src="${rel('sidebar_main.js')}"`);
     html = html.replace(/<head>/, `<head><meta charset="utf-8">${defaults}${mockScript()}`);
     html = html.replace(/<body([^>]*)>/, `<body$1 class="${theme.bodyClass}" data-vscode-theme-kind="${theme.bodyClass}">`);
     fs.writeFileSync(path.join(outDir, `${name}.html`), html, 'utf-8');
