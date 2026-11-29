@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
+import { filterByPatterns } from '../core/pathFilter';
 
 
 export function isBinaryFile(uri: vscode.Uri): boolean {
@@ -12,59 +13,13 @@ export function isSupportedScheme(uri: vscode.Uri): boolean {
 }
 
 export function applyUserFilters(
-  uris: vscode.Uri[], 
-  includePattern?: string, 
+  uris: vscode.Uri[],
+  includePattern?: string,
   excludePattern?: string
 ): vscode.Uri[] {
-  let filteredUris = uris;
-
-  if (includePattern?.trim()) {
-    const includePatterns = includePattern.split(',').map(p => p.trim()).filter(p => p);
-    if (includePatterns.length > 0) {
-      const compiledPatterns = compilePatterns(includePatterns);
-      filteredUris = filteredUris.filter(uri => 
-        matchesAnyPattern(uri, compiledPatterns)
-      );
-    }
-  }
-
-  if (excludePattern?.trim()) {
-    const excludePatterns = excludePattern.split(',').map(p => p.trim()).filter(p => p);
-    if (excludePatterns.length > 0) {
-      const compiledPatterns = compilePatterns(excludePatterns);
-      filteredUris = filteredUris.filter(uri => 
-        !matchesAnyPattern(uri, compiledPatterns)
-      );
-    }
-  }
-
-  console.log(`Filtered ${uris.length} files to ${filteredUris.length} files`);
-  return filteredUris;
-}
-
-function compilePatterns(patterns: string[]): (RegExp | string)[] {
-  return patterns.map(pattern => {
-    if (pattern.includes('*')) {
-      const regexPattern = pattern.replace(/\*/g, '.*').replace(/\?/g, '.');
-      return new RegExp(`^${regexPattern}$`, 'i');
-    }
-    return pattern.toLowerCase();
-  });
-}
-
-function matchesAnyPattern(uri: vscode.Uri, compiledPatterns: (RegExp | string)[]): boolean {
-  const fileName = uri.fsPath;
-  const baseName = fileName.split(/[\\\/]/).pop() || '';
-
-  return compiledPatterns.some(pattern => {
-    if (pattern instanceof RegExp) {
-      return pattern.test(baseName) || pattern.test(fileName);
-    } else {
-      const patternStr = pattern as string;
-      return baseName.toLowerCase().includes(patternStr) ||
-             fileName.toLowerCase().includes(patternStr);
-    }
-  });
+  const filtered = filterByPatterns(uris, uri => uri.fsPath, includePattern, excludePattern);
+  console.log(`Filtered ${uris.length} files to ${filtered.length} files`);
+  return filtered;
 }
 
 export async function getSearchTargetFiles(
