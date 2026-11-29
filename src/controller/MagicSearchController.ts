@@ -7,9 +7,10 @@ import {
   sortSearchMatches,
   findOptimalIndex,
   formatSearchError,
-  formatFilePathForDisplay,
+  toLocation,
   SearchParams
 } from '../utils/SearchUtils';
+import { indexAfter } from '../core/ordering';
 import { DecorationCache } from '../utils/DecorationCache';
 import type {
   SectionState,
@@ -276,12 +277,15 @@ export class MagicSearchController {
     editor: vscode.TextEditor
   ): number {
     if (options.afterReplace && options.replacedIndex !== undefined && options.replacedPosition && options.replacedFileName) {
-      const index = matches.findIndex(m => {
-        if (m.fileName !== options.replacedFileName) return m.fileName > options.replacedFileName!;
-        if (m.range.start.line !== options.replacedPosition!.line) return m.range.start.line > options.replacedPosition!.line;
-        return m.range.start.character > options.replacedPosition!.character;
-      });
-      return index === -1 ? 0 : index;
+      return indexAfter(
+        matches.map(toLocation),
+        {
+          fileName: options.replacedFileName,
+          line: options.replacedPosition.line,
+          character: options.replacedPosition.character
+        },
+        false
+      );
     }
 
     return findOptimalIndex(
