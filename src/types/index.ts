@@ -122,7 +122,6 @@ export interface SearchMessage extends WebviewMessage {
   rangeEnd?: number;
   includePattern?: string;
   excludePattern?: string;
-  isFilterChange?: boolean;
   tabsOnlyMode?: boolean;
   afterReplace?: boolean;
   replacedIndex?: number;
@@ -146,5 +145,35 @@ export interface ShowResultsMessage extends WebviewMessage {
   currentIndex: number;
   lines: string[];
   error?: string;
-  searchHash?: string;
+}
+
+/**
+ * 結果のクリック・↑↓
+ */
+export interface JumpToMessage extends WebviewMessage {
+  command: 'jumpTo';
+  sectionId: string;
+  index: number;
+  color: string;
+}
+
+/**
+ * 1 件置換・全置換。index は 1 件置換で画面に「今の位置」として出ている番号
+ */
+export interface ReplaceMessage extends WebviewMessage {
+  command: 'replaceOne' | 'replaceAll';
+  sectionId: string;
+  replaceText: string;
+  index?: number;
+}
+
+export function isJumpToMessage(msg: WebviewMessage): msg is JumpToMessage {
+  return msg.command === 'jumpTo' && typeof msg.sectionId === 'string' &&
+    Number.isInteger(msg.index) && typeof msg.color === 'string';
+}
+
+export function isReplaceMessage(msg: WebviewMessage): msg is ReplaceMessage {
+  return (msg.command === 'replaceOne' || msg.command === 'replaceAll') &&
+    typeof msg.sectionId === 'string' && typeof msg.replaceText === 'string' &&
+    (msg.index === undefined || Number.isInteger(msg.index));
 }

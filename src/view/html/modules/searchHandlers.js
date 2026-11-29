@@ -4,51 +4,6 @@
  */
 
 /**
- * ファイルパスを「ファイル名 プロジェクトルートからのパス」形式に変換
- */
-function formatFilePath(fullPath) {
-  if (!fullPath) return '';
-  
-  // バックスラッシュを正規化
-  const normalizedPath = fullPath.replace(/\\/g, '/');
-  
-  // ファイル名を取得
-  const fileName = normalizedPath.split('/').pop() || '';
-  
-  // プロジェクトルートからの相対パスを取得
-  // VSCodeのワークスペースフォルダーを基準とする
-  let relativePath = normalizedPath;
-  
-  // 一般的なプロジェクトルートパターンを検出してパスを短縮
-  const patterns = [
-    /.*[\/\\]([^\/\\]+[\/\\]src[\/\\].*)/,  // /任意のパス/プロジェクト名/src/... パターン
-    /.*[\/\\]([^\/\\]+[\/\\](?:lib|app|components|modules|pages|views)[\/\\].*)/,  // その他の一般的なフォルダ
-    /.*[\/\\]([^\/\\]+[\/\\][^\/\\]+\.(?:ts|js|tsx|jsx|vue|html|css|scss|json)$)/,  // 最後のフォルダ/ファイル
-    /.*[\/\\]([^\/\\]+[\/\\].*)/  // 最後から2番目以降のパス
-  ];
-  
-  for (const pattern of patterns) {
-    const match = normalizedPath.match(pattern);
-    if (match && match[1]) {
-      relativePath = match[1];
-      break;
-    }
-  }
-  
-  // ファイル名がパスに含まれていない場合は追加
-  if (!relativePath.endsWith(fileName)) {
-    relativePath = relativePath + '/' + fileName;
-  }
-  
-  // 同じ場合はファイル名のみ返す
-  if (fileName === relativePath) {
-    return fileName;
-  }
-  
-  return `${fileName} (${relativePath})`;
-}
-
-/**
  * ファイルパスを構造化されたHTMLで表示
  */
 function createFilePathElement(fullPath) {
@@ -117,110 +72,50 @@ function createFilePathElement(fullPath) {
 }
 
 /**
- * 検索実行
+ * セクションの入力欄とオプションから、拡張へ送る検索メッセージを作る(検索メッセージはここだけで作る)
  */
-function search(direction, btn) {
-  console.log('Search function called with direction:', direction);
-  const sectionId = window.StateManager.getSectionIdFromElem(btn);
-  console.log('Section ID:', sectionId);
+function buildSearchMessage(sectionId, direction, extra = {}) {
   const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
   const state = window.StateManager.getSectionState(sectionId);
-  const text = section.querySelector('[data-role="query"]').value;
-  const color = section.querySelector('[data-role="highlightColor"]').value;
-  const includePattern = section.querySelector('[data-role="includePattern"]').value;
-  const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
-  
-  const message = {
+  const value = (role) => section.querySelector(`[data-role="${role}"]`).value;
+  return {
     command: 'search',
     sectionId,
-    text,
+    text: value('query'),
     direction,
-    color,
+    color: value('highlightColor'),
     caseSensitive: state.options.case,
     word: state.options.word,
     regex: state.options.regex,
     rangeMode: state.rangeMode,
     rangeStart: state.rangeStart,
     rangeEnd: state.rangeEnd,
-    includePattern: includePattern.trim(),
-    excludePattern: excludePattern.trim(),
-    isFilterChange: false, // 通常の検索はfalse
-    tabsOnlyMode: state.tabsOnlyMode // タブ表示ファイルのみモード
+    includePattern: value('includePattern').trim(),
+    excludePattern: value('excludePattern').trim(),
+    tabsOnlyMode: state.tabsOnlyMode,
+    ...extra
   };
-  
-  console.log('Sending message:', message);
-  vscode.postMessage(message);
 }
 
 /**
- * 置換後の適切な位置への再検索
+ * 検索実行(elem はセクションの中の要素)
+ */
+function search(direction, elem) {
+  const sectionId = window.StateManager.getSectionIdFromElem(elem);
+  vscode.postMessage(buildSearchMessage(sectionId, direction));
+}
+
+/**
+ * 1 件置換の後、置換した位置の次の一致を「今の位置」にして検索し直す
  */
 function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replacedFileName, totalMatches) {
-  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
-  const state = window.StateManager.getSectionState(sectionId);
-  const text = section.querySelector('[data-role="query"]').value;
-  const color = section.querySelector('[data-role="highlightColor"]').value;
-  const includePattern = section.querySelector('[data-role="includePattern"]').value;
-  const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
-  
-  vscode.postMessage({
-    command: 'search',
-    sectionId,
-    text,
-    direction: undefined,
-    color,
-    caseSensitive: state.options.case,
-    word: state.options.word,
-    regex: state.options.regex,
-    rangeMode: state.rangeMode,
-    rangeStart: state.rangeStart,
-    rangeEnd: state.rangeEnd,
-    includePattern: includePattern.trim(),
-    excludePattern: excludePattern.trim(),
-    isFilterChange: false, // 置換後の検索はfalse
-    tabsOnlyMode: state.tabsOnlyMode, // タブ表示ファイルのみモード
+  vscode.postMessage(buildSearchMessage(sectionId, undefined, {
     afterReplace: true,
-    replacedIndex: replacedIndex,
-    replacedPosition: replacedPosition,
-    replacedFileName: replacedFileName,
+    replacedIndex,
+    replacedPosition,
+    replacedFileName,
     originalTotalMatches: totalMatches
-  });
-}
-
-/**
- * フィルター変更フラグ付きの検索関数
- */
-function searchWithFilterFlag(direction, btn, isFilterChange = false) {
-  console.log('Search function called with direction:', direction, 'isFilterChange:', isFilterChange);
-  const sectionId = window.StateManager.getSectionIdFromElem(btn);
-  console.log('Section ID:', sectionId);
-  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
-  const state = window.StateManager.getSectionState(sectionId);
-  const text = section.querySelector('[data-role="query"]').value;
-  const color = section.querySelector('[data-role="highlightColor"]').value;
-  const includePattern = section.querySelector('[data-role="includePattern"]').value;
-  const excludePattern = section.querySelector('[data-role="excludePattern"]').value;
-  
-  const message = {
-    command: 'search',
-    sectionId,
-    text,
-    direction,
-    color,
-    caseSensitive: state.options.case,
-    word: state.options.word,
-    regex: state.options.regex,
-    rangeMode: state.rangeMode,
-    rangeStart: state.rangeStart,
-    rangeEnd: state.rangeEnd,
-    includePattern: includePattern.trim(),
-    excludePattern: excludePattern.trim(),
-    isFilterChange: isFilterChange,
-    tabsOnlyMode: state.tabsOnlyMode // タブ表示ファイルのみモード
-  };
-  
-  console.log('Sending message:', message);
-  vscode.postMessage(message);
+  }));
 }
 
 /**
@@ -460,14 +355,13 @@ function replaceAll(btn) {
 
 // エクスポート
 window.SearchHandlers = {
+  buildSearchMessage,
   search,
   searchAfterReplace,
-  searchWithFilterFlag,
   jumpTo,
   updateResultView,
   updateCurrentIndexView,
   replaceOne,
   replaceAll,
-  formatFilePath,
   createFilePathElement
 };

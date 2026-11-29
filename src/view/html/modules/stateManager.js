@@ -3,6 +3,69 @@ const sectionStates = new Map();
 const fileVisibilityStates = new Map();
 let sectionIdSeq = 1;
 
+/**
+ * トグルボタン(Aa・[ab]・.*・☰・📄)の有効/無効を表示する。見た目は CSS が aria-pressed で決める
+ */
+function setPressed(btn, on) {
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.classList.toggle('active', !!on);
+}
+
+/**
+ * 検索対象のボタン(📄 タブのみ / 🌐 プロジェクト全体)の表示
+ */
+function setScopeButton(btn, tabsOnly) {
+  if (!btn) return;
+  if (tabsOnly) {
+    btn.textContent = '📄';
+    btn.title = '検索対象: タブで開いているファイルのみ (クリックでプロジェクト全体に切り替え)';
+    btn.setAttribute('aria-label', '検索対象: タブで開いているファイルのみ');
+  } else {
+    btn.textContent = '🌐';
+    btn.title = '検索対象: プロジェクト全体 (クリックでタブで開いているファイルのみに切り替え)';
+    btn.setAttribute('aria-label', '検索対象: プロジェクト全体');
+  }
+  setPressed(btn, tabsOnly);
+}
+
+/**
+ * 置換欄の表示/非表示
+ */
+function setReplaceBoxOpen(section, open) {
+  const box = section.querySelector('[data-role="replaceBox"]');
+  const btn = section.querySelector('[data-role="replaceToggleBtn"]');
+  if (box) box.style.display = open ? 'flex' : 'none';
+  if (btn) {
+    btn.textContent = open ? '⮝' : '⮟';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+}
+
+/**
+ * セクションの入力・結果・ボタンの表示を既定に戻す(追加したとき・最後の 1 つを削除したとき)
+ */
+function resetSectionView(section, color) {
+  section.querySelectorAll('input').forEach(input => {
+    if (input.type === 'text') input.value = '';
+    if (input.type === 'color') input.value = color;
+  });
+  section.querySelectorAll('[data-role="resultList"]').forEach(list => {
+    list.innerHTML = '';
+    list.style.display = 'block';
+  });
+  section.querySelectorAll('[data-role="resultStatus"]').forEach(span => {
+    span.textContent = '0件/0件';
+    span.removeAttribute('title');
+  });
+  section.querySelectorAll('[data-role="focusLine"]').forEach(span => span.textContent = '');
+  section.querySelectorAll('[data-role="toggleIcon"]').forEach(icon => icon.textContent = '▼');
+  setReplaceBoxOpen(section, false);
+  section.querySelectorAll('[data-role="caseBtn"], [data-role="wordBtn"], [data-role="regexBtn"], [data-role="rangeBtn"]')
+    .forEach(btn => setPressed(btn, false));
+  setScopeButton(section.querySelector('[data-role="scopeBtn"]'), true);
+}
+
 function getSectionIdFromElem(elem) {
   const section = elem.closest('.section-frame');
   return section ? section.dataset.sectionId : null;
@@ -155,51 +218,14 @@ function restoreSectionState(section, sectionData) {
   state.resultOpen = sectionData.resultOpen !== undefined ? sectionData.resultOpen : true;
   state.color = sectionData.color || '#ffff00';
   
-  // オプションボタンの表示状態を復元
-  const caseBtn = section.querySelector('[data-role="caseBtn"]');
-  const wordBtn = section.querySelector('[data-role="wordBtn"]');
-  const regexBtn = section.querySelector('[data-role="regexBtn"]');
-  const rangeBtn = section.querySelector('[data-role="rangeBtn"]');
-  const scopeBtn = section.querySelector('[data-role="scopeBtn"]');
-  
-  // オプションボタンの状態を適用
-  [caseBtn, wordBtn, regexBtn, rangeBtn].forEach((btn, index) => {
-    if (btn) {
-      const optName = ['case', 'word', 'regex', 'range'][index];
-      const isActive = optName === 'range' ? state.rangeMode : state.options[optName];
-      btn.style.background = isActive ? 'var(--vscode-button-background, #007acc22)' : '';
-      btn.style.color = isActive ? 'var(--vscode-button-foreground, #fff)' : '';
-    }
+  // ボタンと置換欄の表示を復元
+  ['case', 'word', 'regex'].forEach(opt => {
+    setPressed(section.querySelector(`[data-role="${opt}Btn"]`), state.options[opt]);
   });
-  
-  // スコープボタンの状態を復元
-  if (scopeBtn) {
-    if (state.tabsOnlyMode) {
-      scopeBtn.textContent = '📄';
-      scopeBtn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
-      scopeBtn.style.background = 'var(--vscode-button-background, #007acc22)';
-      scopeBtn.style.color = 'var(--vscode-button-foreground, #fff)';
-    } else {
-      scopeBtn.textContent = '🌐';
-      scopeBtn.title = '検索対象: プロジェクト全体 (クリックでタブ表示ファイルのみに切り替え)';
-      scopeBtn.style.background = '';
-      scopeBtn.style.color = '';
-    }
-  }
-  
-  // 置換ボックスの表示状態を復元
-  const replaceBox = section.querySelector('[data-role="replaceBox"]');
-  const replaceToggleBtn = section.querySelector('[data-role="replaceToggleBtn"]');
-  if (replaceBox && replaceToggleBtn) {
-    if (sectionData.replaceBoxOpen) {
-      replaceBox.style.display = 'flex';
-      replaceToggleBtn.textContent = '⮝';
-    } else {
-      replaceBox.style.display = 'none';
-      replaceToggleBtn.textContent = '⮟';
-    }
-  }
-  
+  setPressed(section.querySelector('[data-role="rangeBtn"]'), state.rangeMode);
+  setScopeButton(section.querySelector('[data-role="scopeBtn"]'), state.tabsOnlyMode);
+  setReplaceBoxOpen(section, !!sectionData.replaceBoxOpen);
+
   // 結果表示の状態を復元
   const toggleIcon = section.querySelector('[data-role="toggleIcon"]');
   const resultList = section.querySelector('[data-role="resultList"]');
@@ -251,6 +277,10 @@ window.StateManager = {
   restoreState,
   restoreSectionState,
   toggleFileVisibility,
+  setPressed,
+  setScopeButton,
+  setReplaceBoxOpen,
+  resetSectionView,
   // 状態データへの参照も提供
   get sectionStates() { return sectionStates; },
   get fileVisibilityStates() { return fileVisibilityStates; },

@@ -106,7 +106,6 @@ export function searchMsg(sectionId: string, text: string, extra: Record<string,
     rangeEnd: null,
     includePattern: '',
     excludePattern: '',
-    isFilterChange: false,
     tabsOnlyMode: true,
     ...extra,
   };

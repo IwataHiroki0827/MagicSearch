@@ -1,13 +1,15 @@
 import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
+import type { ReplaceMessage } from '../../types';
 
-export async function handleReplaceOne(view: vscode.WebviewView, msg: any) {
+export async function handleReplaceOne(view: vscode.WebviewView, msg: ReplaceMessage) {
   const state = MagicSearchController.getSectionState(msg.sectionId);
   if (!state || !state.matchPositions || state.matchPositions.length === 0) return;
 
   // 画面に「今の位置」として出ている番号を使う(拡張側の番号とずれていても、見えている箇所を置換する)
-  const currentIdx = Number.isInteger(msg.index) && msg.index >= 0 && msg.index < state.matchPositions.length
-    ? msg.index
+  const requested = msg.index;
+  const currentIdx = requested !== undefined && requested >= 0 && requested < state.matchPositions.length
+    ? requested
     : state.currentIndex;
   const match = state.matchPositions[currentIdx];
   if (!match) return;

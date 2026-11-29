@@ -11,7 +11,6 @@ const htmlDir = path.resolve(__dirname, '..', '..', '..', 'src', 'view', 'html')
 
 /** sidebar.html が読み込む順 */
 const SCRIPTS = [
-  'modules/searchCache.js',
   'modules/stateManager.js',
   'modules/searchHandlers.js',
   'modules/eventHandlers.js',

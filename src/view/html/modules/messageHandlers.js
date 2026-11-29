@@ -23,8 +23,6 @@ function setupMessageHandlers() {
     if (msg.command === 'setSelectionRange') {
       state.rangeStart = msg.rangeStart;
       state.rangeEnd = msg.rangeEnd;
-      // ★ 範囲が変更されたのでキャッシュを無効化
-      window.SearchCache.invalidateSearchCache(msg.sectionId);
     }
 
     if (msg.command === 'showResults') {
@@ -41,12 +39,6 @@ function setupMessageHandlers() {
           statusElem.textContent = `⚠ ${msg.error}`;
           statusElem.title = msg.error;
         }
-      }
-
-      // ★ 検索結果をキャッシュに保存（ハッシュが提供されている場合）
-      if (msg.searchHash) {
-        window.SearchCache.updateSearchCache(msg.sectionId, msg.searchHash, msg.matches, msg.lines);
-        console.log(`★ Cache stored for ${msg.matches.length} matches with hash: ${msg.searchHash.substring(0, 20)}...`);
       }
     }
 
@@ -68,8 +60,6 @@ function setupMessageHandlers() {
       }
     }
     if (msg.command === 'replaceOneComplete') {
-      // 置換後はキャッシュを無効化
-      window.SearchCache.invalidateSearchCache(msg.sectionId);
       window.SearchHandlers.searchAfterReplace(
         msg.sectionId,
         msg.replacedIndex,
@@ -108,9 +98,6 @@ function handleIncrementalUpdate(sectionId, matches, totalMatches, currentIndex,
   state.lines = lines || [];
   state.currentIndex = currentIndex || 0;
 
-  // キャッシュを無効化（変更があったため）
-  window.SearchCache.invalidateSearchCache(sectionId);
-
   // 結果表示を更新
   window.SearchHandlers.updateResultView(sectionId);
 }
@@ -145,14 +132,7 @@ function addSectionWithSelectedText(selectedText, color) {
   const state = window.StateManager.getSectionState(sectionId);
   state.tabsOnlyMode = true; // アクティブファイルのみモード
 
-  // スコープボタンの表示を更新
-  const scopeBtn = newSection.querySelector('[data-role="scopeBtn"]');
-  if (scopeBtn) {
-    scopeBtn.textContent = '📄';
-    scopeBtn.title = '検索対象: タブ表示ファイルのみ (クリックでプロジェクト全体に切り替え)';
-    scopeBtn.style.background = 'var(--vscode-button-background, #007acc22)';
-    scopeBtn.style.color = 'var(--vscode-button-foreground, #fff)';
-  }
+  window.StateManager.setScopeButton(newSection.querySelector('[data-role="scopeBtn"]'), true);
 
   // 状態を保存
   window.StateManager.saveState();

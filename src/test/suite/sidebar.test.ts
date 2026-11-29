@@ -33,6 +33,11 @@ suite('サイドバー', () => {
     const v = createResolvableView();
     provider.resolveWebviewView(v.view);
     assert.match(v.html(), /data-role="query"/);
+    // CSP を入れ、インラインのスクリプトを使わない
+    assert.match(v.html(), /Content-Security-Policy/);
+    assert.match(v.html(), /script-src vscode-resource:;/);
+    assert.doesNotMatch(v.html(), /<script>/);
+    assert.match(v.html(), /src="[^"]*view\/html\/sidebar_main\.js"/);
   });
 
   test('B2: サイドバーを開く前の右クリック検索を預かり、準備ができたら送る', () => {
