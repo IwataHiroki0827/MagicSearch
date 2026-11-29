@@ -21,9 +21,9 @@ VS Code が開いたときと同じ文字列になるように、VS Code の判�
 1. 10 MB を超えるファイルは読まない
 2. BOM(UTF-8・UTF-16 LE/BE)があれば、その符号化で読む
 3. 先頭に NUL があれば、NUL の位置で BOM の無い UTF-16 を推定する。推定できなければバイナリとして外す
-4. UTF-8 として読めれば UTF-8
-5. 読めなければ、`files.autoGuessEncoding` が無効なら `files.encoding` の符号化を TextDecoder で読む(`utf8` なら読めない文字を置き換える)
-6. 推定が有効なとき・TextDecoder が読めない符号化(`cp437` など)のときだけ、`openTextDocument` で VS Code に読ませる。TextDocument を作るので、1 回の検索で `CONFIG.PERFORMANCE.MAX_OPENED_NON_UTF8_FILES`(200)個までにし、超えた分は検索せずに警告で知らせる
+4. `files.autoGuessEncoding` が無効で `files.encoding` が UTF-8 以外なら、UTF-8 として読めるファイルもその符号化で読む(VS Code と同じ。違うと置換の桁がずれる)
+5. それ以外は、UTF-8 として読めれば UTF-8。読めなければ、推定が無効なら読めない文字を置き換えて UTF-8 で読む
+6. 推定が有効で UTF-8 として読めないとき・TextDecoder が読めない符号化(`cp437` など)のときだけ、`openTextDocument` で VS Code に読ませる。TextDocument を作るので、1 回の検索で `CONFIG.PERFORMANCE.MAX_OPENED_NON_UTF8_FILES`(200)個までにし、超えた分は検索せずに警告で知らせる
 
 既定で外すフォルダ(`node_modules`・`build`・`out` など)は `CONFIG.SEARCH.DEFAULT_EXCLUDED_DIRS` の 1 か所にあり、
 findFiles の除外と `FileUtils.isProjectSearchTarget`(最初の検索の後の絞り込みと、リアルタイム検索の対象の判定)の両方が使う。
@@ -33,10 +33,23 @@ findFiles の除外と `FileUtils.isProjectSearchTarget`(最初の検索の後�
 
 - 置換(1 件・全部)の前に `MagicSearchController.refreshFiles` で、一致のあるファイルを今の中身で検索し直す。
   開いている文書は未保存の編集を含めて、開いていないファイルはディスクから読み直す(検索の後に `git checkout` などで外から変わったとき)。
-  1 件置換は、今の一致が動いていたら置換せずに結果を更新して知らせる
+  1 件置換は、今の一致が動いていたら置換せずに結果を更新して知らせる。
+  消えたファイルは一致なしにし、ロック中などで読めなかったファイルは前の一致を残す。
+  読み直しの間に別の検索が始まったり終わったりしたら(`isSameSearch`: `searchParams` が別のオブジェクトになる)置換しない
 - 検索の途中に編集された文書は `reSearchInFile` が預かり(`pendingReSearch`)、検索が終わってから検索し直す。
   検索が取り消されたとき(後の検索が始まった)は、後の検索が終わったときに検索し直す
 - `withProgress` が返ってから結果を書くまでの間にも取り消し(セクションの削除・後の検索)を確かめ、消えたセクションに結果を書かない
+
+## ハイライトを残さないための決まり
+
+拡張は「最後に実行した検索」を覚えて、リアルタイム検索でハイライトを付け直し続ける。画面の検索欄と食い違うと、
+欄に無い語のハイライトが残り続ける(`:` が消えない、という報告があった)。そこで次を守る。
+
+- 検索欄を空にしたら、Enter を待たずに空の検索を送り、結果とハイライトを消す
+- Webview は隠すと破棄され、表示し直すと保存した状態から作り直す(`retainContextWhenHidden` は使わない)。
+  作り直したとき、検索欄が空のセクションは `clearHighlight` を送り、画面に無いセクションは `webviewReady` の `sectionIds` で拡張が消す
+- セクションの削除(`clearHighlight`)は、状態が無くてもデコレーションの種類を dispose する(dispose すると全エディタから消える)
+- await の後で描き直す処理(`selectAndDecorate`)は、その間にセクションが消されていたら描かない(消したセクションのデコレーションを作り直すと、二度と消せない)
 
 ## Webview のスクリプト
 
@@ -54,7 +67,7 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 
 | 向き | command | 中身 |
 |---|---|---|
-| Webview → 拡張 | `webviewReady` | 準備完了。預かっていた右クリック検索を送ってよい |
+| Webview → 拡張 | `webviewReady` | 準備完了。預かっていた右クリック検索を送ってよい。画面にあるセクションの ID(`sectionIds`)を添え、拡張はそれ以外のセクションの状態とハイライトを消す(`clearSectionsExcept`) |
 | Webview → 拡張 | `search` | 検索語・オプション・対象(`SearchMessage`) |
 | Webview → 拡張 | `jumpTo` | 番号の一致へ移る(`JumpToMessage`) |
 | Webview → 拡張 | `replaceOne` / `replaceAll` | 置換(`ReplaceMessage`。1 件置換は画面の番号を送る) |

@@ -44,6 +44,7 @@ The sidebar follows your color theme, including high contrast themes, and works 
 2. Enter search text in the search box
 3. Press **🔍 button** or **Enter** key to execute search
 4. Press **Enter** again to go to the next match and **Shift+Enter** to go to the previous one (as in VS Code's find box), or use the **↑↓ buttons**
+5. Clear the search box to remove that section's results and highlights right away
 
 ### Context Menu Search (Recommended)
 1. **Select text** in the editor
