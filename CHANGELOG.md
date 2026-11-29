@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-11-29)
+
+Marketplace で公開する版です。Marketplace に出ていた 1.0.0 からは、下の 1.1.0 の改修も含みます。
 
 ### Added
+- LICENSE(MIT)を付けた。README を、初めて使う人向けに書き直した(サイドバーの表示が日本語であることも書いた)。
 - 検索欄で、結果が出た後の Enter で次の一致、Shift+Enter で前の一致へ移るようにした(VS Code の検索窓と同じ)。F3 / Shift+F3 も使える。
 - BOM 付き・BOM なしの UTF-16 のファイルも検索するようにした(これまではバイナリとして外していた)。
 

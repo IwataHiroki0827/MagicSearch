@@ -1,166 +1,133 @@
 # MagicSearch
 
-**Advanced Multi-Search & Highlight Tool for VSCode**
+**Search for several words at once, each highlighted in its own color.**
 
-A powerful search extension that enables multiple simultaneous searches with color-coded highlighting for each search pattern.
+MagicSearch adds a search sidebar where every search lives in its own section with its own color. All sections stay highlighted in the editor at the same time, keep up with your edits, and can replace text across files.
 
 ![MagicSearch in VS Code: two search sections, "results" in red and "regex" in pink, highlighted at the same time in the editor, each with its match count and a list of matching lines](docs/images/magicsearch-in-vscode.png)
 
-The sidebar follows your color theme, including high contrast themes, and works in narrow sidebars.
+> **Note:** The sidebar's labels, tooltips and messages are in Japanese. All features work the same in any VS Code display language, and this README explains every button.
+
+## Features
+
+- **Several searches at once**: Add as many sections as you need. Each one has its own search text, options, color and result list
+- **Color highlights**: Matches are highlighted in the section's color in every visible editor and marked in the scrollbar
+- **Right-click search**: Select text, right-click and choose **Start Magic Search** (or press `Alt+Shift+M`)
+- **Real-time updates**: Results and highlights follow your edits
+- **Replace**: Replace the current match, or all matches across files in one undoable edit
+- **Options**: Match case, whole word (also for Japanese and symbols such as `$var`), regular expressions, search inside a selection, include / exclude files
+- **Scope**: Files open in tabs (default), or the whole workspace
+- **Fits your theme**: Works in light, dark and high contrast themes and in narrow sidebars, and can be used with the keyboard and screen readers
 
 | Dark (replace box open) | High contrast | Light, narrow sidebar |
 | --- | --- | --- |
 | ![Sidebar in a dark theme with the replace box open](docs/images/sidebar-dark.png) | ![Sidebar in a high contrast theme](docs/images/sidebar-hc.png) | ![Sidebar in a light theme at 260px width](docs/images/sidebar-light-narrow.png) |
 
-## ✨ Key Features
+## Getting Started
 
-### 🔍 Multi-Search
-- **Multiple search patterns** running simultaneously
-- **Unique colors** for each search pattern
-- **Real-time search**: Auto-update results during file editing
-- **Fast response** with optimized memory efficiency
+1. Select a word in the editor
+2. Right-click and choose **Start Magic Search**, or press `Alt+Shift+M`
+3. The MagicSearch sidebar opens and the word is highlighted. Select another word and do it again to add a second color
 
-### 🎯 Quick Search
-- **Context menu search**: Select text → Right-click → "Start Magic Search"
-- **Command palette**: `Ctrl+Shift+P` → "MagicSearch: Start Magic Search"
-- **Auto-section creation** with instant search execution
+You can also click the **MagicSearch** icon in the Activity Bar, type in the search box and press **Enter**.
 
-### 🎨 Highlight Features
-- **Custom colors**: Assign any color to each search pattern
-- **Scrollbar marks**: Matches are also shown in the editor's scrollbar (overview ruler)
-- **All files supported**: Highlights across all open files
-- **State persistence**: Search state maintained after tab switching
-- **Auto-update**: Real-time highlight and result updates during code editing
+## Usage
 
-### 🔄 Replace Features
-- **Single replace**: Replace current focused occurrence
-- **Replace all**: Batch replace all matches
-- **Cross-file**: Bulk replacement across multiple files as one edit (one Ctrl+Z undoes it). Files are not opened in tabs; changed files stay unsaved until you save them (e.g. **File > Save All**)
+### Search and move between matches
 
-## 🚀 How to Use
+1. Type in the search box and press **Enter** (or click **🔍**)
+2. Press **Enter** again to go to the next match and **Shift+Enter** to go to the previous one, as in VS Code's find box. The **↓ / ↑** buttons and **F3 / Shift+F3** do the same
+3. Click a line in the result list to jump to it
+4. Clear the search box to remove that section's results and highlights right away
 
-### Basic Search
-1. Click the **MagicSearch** icon in the sidebar
-2. Enter search text in the search box
-3. Press **🔍 button** or **Enter** key to execute search
-4. Press **Enter** again to go to the next match and **Shift+Enter** to go to the previous one (as in VS Code's find box), or use the **↑↓ buttons**
-5. Clear the search box to remove that section's results and highlights right away
+### Several searches
 
-### Context Menu Search (Recommended)
-1. **Select text** in the editor
-2. **Right-click** → "**Start Magic Search**"
-3. Search starts immediately in an empty, unused section (no search text, no filters, default options); if there is none, a new section is added
-4. Text is highlighted with a random color
-5. Works even if the MagicSearch sidebar has never been opened in the window
+- Click **＋** at the bottom of the sidebar to add a section. Each section is searched and highlighted on its own
+- A new section starts with the most vivid color of your theme's find-highlight hue (the top-right of the color picker). Change it with the color box
+- Right-click search uses an empty, unused section if there is one (no search text, no filters, default options); otherwise it adds a section. It picks a random bright color
+- Click **×** to remove a section and its highlights
 
-### Multi-Search
-1. Click **+ button** to add new search section
-2. Set different search patterns for each section
-3. Each pattern is highlighted with a different color. A new section starts with the most vivid color of your theme's find-highlight hue (the top-right of the color picker); change it with the color box
+### Replace
 
-### Replace Operations
-1. Click **⮟ button** to show replace UI
-2. Enter replacement text
-3. Execute **single replace** or **replace all**
+1. Click **⮟** next to the search box to show the replace box
+2. Type the replacement text
+3. Click the first button after the replace box (one box) to replace the current match, or press **Enter** in the replace box. Click the second button (two boxes) to replace all matches
 
-While a search is still running, replacing is refused with a message; replace after it finishes. Before replacing, MagicSearch re-reads the files with matches, including files that are not open (for example after `git checkout`), so text is replaced where it is now. If the current match moved, single replace refreshes the results and asks you to replace again instead of replacing the wrong text.
+- **Replace all** changes every match as one edit, so one **Ctrl+Z** undoes it. Files are not opened in tabs; changed files stay unsaved until you save them (for example **File > Save All**)
+- Before replacing, MagicSearch re-reads the files with matches, including files that are not open (for example after `git checkout`), so text is replaced where it is now. If the current match moved, single replace refreshes the results and asks you to replace again instead of replacing the wrong text
+- While a search is still running, replacing is refused with a message. Replace after it finishes
 
-## 🔧 Search Options
+## Search Options
 
-| Button | Feature | Description |
-|--------|---------|-------------|
-| **Aa** | Case Sensitive | Match case exactly (also in regex mode) |
-| **[ab]** | Whole Word | Match whole words only (works with Japanese and symbols such as `$var`, also in regex mode) |
-| **.*** | Regular Expression | Use regex patterns |
-| **▼** | Replace | Enable replace mode |
-| **☰** | Range Search | Search within selection |
-| **📄** | Tabs Only | Search all files opened in tabs, including tabs hidden behind others (faster) |
-| **🌐** | Project Mode | Search entire project |
+| Button | Option | Description |
+| --- | --- | --- |
+| **Aa** | Match case | Match upper and lower case exactly (also in regex mode) |
+| **[ab]** | Whole word | Match whole words only. Works with Japanese and with words that start with a symbol, such as `$var`, and in regex mode |
+| **.\*** | Regular expression | Use a JavaScript regular expression. An invalid one is reported in the result header |
+| **☰** | Search in selection | Search only inside the text selected when you turn it on. With no selection it asks you to select a range. The range moves and grows as you edit above or inside it |
+| **📄** | Tabs only (default) | Search every file open in a tab, including tabs hidden behind others |
+| **🌐** | Whole workspace | Search all files in the workspace folders |
+| **⮟** | Replace | Show or hide the replace box |
 
-## 📁 File Filtering
+### Include / Exclude
 
-### Include/Exclude Patterns
-- **Include**: `*.ts,*.js` - Search specific files only
-- **Exclude**: `node_modules,dist` - Exclude specific files/folders
-- `*` matches any characters and `?` matches one character. Other words match if the file name or path contains them
-- Project search always skips the folders `node_modules`, `build`, `dist`, `out`, `coverage`, `.git`, `.vscode`, `temp` and `tmp` (in any letter case, e.g. `Build`), and files outside the workspace folders
-- An invalid regular expression is reported in the result header, and the previous results are cleared
-- Searching tabs or the whole project works even when the focus is on a panel (e.g. Output); only range search needs a text editor
-- Range search (**☰**) uses the text selected when you turn it on. With no selection (just a cursor) it asks you to select a range instead of searching the whole file, and it only searches the file the range was selected in
-- When you edit above or inside the range, the range moves and grows with the text
-- Press **Enter** to apply filters
+- **include**: only search matching files, for example `*.ts,*.js`
+- **exclude**: skip matching files and folders, for example `node_modules,*.min.js`
+- Separate patterns with commas. `*` matches any characters and `?` matches one character. A pattern without `*` or `?` matches if the file name or path contains it (ignoring case)
+- Press **Enter** in the box to apply it
 
-### Recommended Patterns
-```
-Include: *.ts,*.tsx,*.js,*.jsx
-Exclude: node_modules,dist,build,coverage,.git
-```
+Whole-workspace search always skips the folders `node_modules`, `build`, `dist`, `out`, `coverage`, `.git`, `.vscode`, `temp` and `tmp` (in any letter case), binary files such as images and archives, and files outside the workspace folders.
 
-## 🔄 Real-time Search
+## Real-time Updates
 
-MagicSearch **automatically updates** search results during file editing.
+After you edit a file, MagicSearch waits 300 ms and searches that file again with the same text, options and scope (selection range and include / exclude) as the original search.
 
-### Example
-1. Execute search for "break" keyword
-2. Add new "break" in the editor
-3. **Search results update automatically** and new line is highlighted
+- Highlights disappear as soon as the text no longer matches, and new matches are highlighted
+- The result list is updated when the number or position of matches changes
+- Files edited while a search is running are searched again as soon as it finishes
 
-### Features
-- **Debounce processing**: 500ms wait to reduce unnecessary searches
-- **Memory efficient**: Re-search only modified files
-- **Same target**: Re-search uses the same options and target as the original search (range, include/exclude)
-- **No stale highlights**: Highlights disappear as soon as the text no longer matches
-- **Background operation**: Lightweight design that doesn't interfere with editing
-
-## ⌨️ Keyboard Shortcuts
+## Keyboard Shortcuts
 
 | Shortcut | Action |
-|----------|--------|
-| **Alt+Shift+M** | Start Magic Search with selected text |
-| **Enter** in search box | Execute search (highlight only). Once results are shown, go to the next match |
-| **Shift+Enter** in search box | Go to the previous match |
-| **Enter in replace box** | Execute single replace |
-| **Enter in filter box** | Apply filter and search |
-| **F3 / Shift+F3** (in a section) | Go to next / previous match |
-| **Tab, then Enter / Space** | Jump to a result, fold a file, or show/hide the result list |
+| --- | --- |
+| `Alt+Shift+M` | Search the selected text (in the editor) |
+| `Enter` in the search box | Search. Once results are shown, go to the next match |
+| `Shift+Enter` in the search box | Go to the previous match |
+| `F3` / `Shift+F3` in a section | Go to the next / previous match |
+| `Enter` in the replace box | Replace the current match |
+| `Enter` in include / exclude | Apply the filter and search again |
+| `Tab`, then `Enter` / `Space` | Jump to a result, fold a file, or show / hide the result list |
 
-### Customizing Shortcuts
-Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magic Search" to customize the keybinding.
+To change `Alt+Shift+M`, open **Keyboard Shortcuts** (`Ctrl+K Ctrl+S`) and search for "Start Magic Search".
 
-## 🎯 Common Use Cases
+## Performance
 
-### Code Review
-- Select variable/function name and right-click search
-- Highlight multiple elements with color coding
+- Whole-workspace search reads files that are not open without loading them as editor documents, so language extensions do not start analyzing them. In our measurement, 2000 files took about 0.6 seconds
+- Open files are searched including unsaved edits
+- Files are decoded the way VS Code would: by BOM (UTF-8 / UTF-16), as UTF-16 without a BOM, or with your `files.encoding` setting. Only when `files.autoGuessEncoding` is on (or the encoding cannot be decoded by the extension, such as `cp437`) does VS Code open the file, up to 200 files per search. MagicSearch tells you if it skipped any
+- Moving between matches only moves the current mark; the result list is not rebuilt
+- Only whole-workspace searches show a notification (with a Cancel button). Tab and selection searches show progress in the status bar
 
-### Debugging
-- Select error message to identify related locations
-- Search multiple log levels simultaneously
+For large workspaces, keep the default **📄 Tabs only** scope, or narrow whole-workspace searches with **include** / **exclude**.
 
-### Refactoring
-- Search target elements to check impact scope
-- Efficient renaming with bulk replace
+## Requirements
 
-### API Exploration
-- Select method name to find usage locations
-- Cross-search library features
+VS Code 1.102 or later. No settings are needed.
 
-## 💡 Performance Tips
+## Known Limitations
 
-### Real-time Search Optimization
-- **Debounce**: Wait 500ms after file edit before re-searching
-- **Differential updates**: Update the result list only when matches change (count or position)
-- **No document loading**: Project search reads files that are not open directly, without loading them as editor documents. Open files are searched including unsaved edits. Files are decoded the way VS Code would: by BOM (UTF-8 / UTF-16), as UTF-16 without BOM, as UTF-8, or with your `files.encoding` setting. Only when `files.autoGuessEncoding` is on (or the encoding is one the extension cannot decode) does VS Code open the file, up to 200 files per search; MagicSearch tells you if it skipped any. Files over 10 MB are skipped
-- **Edits during a search**: Files you edit while a search is running are searched again as soon as it finishes
-- **Light navigation**: ↑↓ and clicking a result only move the current mark; the result list is not rebuilt
-- **Quiet progress**: Only project-wide searches show a notification; tab and range searches show progress in the status bar
-- **Batch processing**: Efficiently process multiple files in parallel
+- The sidebar text is in Japanese
+- Whole-workspace search looks at up to 5000 files and skips files larger than 10 MB
+- The result list shows up to 500 characters of each line
 
-### Large Projects
-- Use **📄 Tabs Only** mode (default)
-- Actively use **Include/Exclude** patterns
-- Real-time search targets only opened files
+## Release Notes
 
----
+See [CHANGELOG.md](CHANGELOG.md).
 
-**Enjoy efficient searching with MagicSearch!** 🚀
+## Feedback
+
+Report bugs and ideas on [GitHub Issues](https://github.com/IwataHiroki0827/MagicSearch/issues).
+
+## License
+
+[MIT](LICENSE)
