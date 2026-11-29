@@ -12,7 +12,7 @@ import { compareLocations, indexAfter, stepIndex } from '../../core/ordering';
 function find(text: string, q: Parameters<typeof buildSearchRegex>[0]): string[] {
   const r = buildSearchRegex(q);
   assert.ok(r.ok, 'regex should build');
-  return findMatchOffsets(text, r.regex).map(m => text.slice(m.start, m.end));
+  return findMatchOffsets(text, r.regex, { wholeWord: r.wholeWord }).map(m => text.slice(m.start, m.end));
 }
 
 suite('core/regex + matcher', () => {

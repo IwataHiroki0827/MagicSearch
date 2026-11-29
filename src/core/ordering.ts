@@ -20,17 +20,12 @@ export function compareLocations(a: MatchLocation, b: MatchLocation): number {
 
 /**
  * 位置 pos より後ろ(inclusive が真なら pos を含む)にある最初の一致の番号。無ければ 0(先頭へ戻る)。
- * 現状の仕様: 別ファイルの比較は文字コード順の `>` で行う。
+ * matches は compareLocations で並んでいること(同じ比較で探す)。
  */
 export function indexAfter(matches: MatchLocation[], pos: MatchLocation, inclusive: boolean): number {
   const index = matches.findIndex(m => {
-    if (m.fileName !== pos.fileName) {
-      return m.fileName > pos.fileName;
-    }
-    if (m.line !== pos.line) {
-      return m.line > pos.line;
-    }
-    return inclusive ? m.character >= pos.character : m.character > pos.character;
+    const c = compareLocations(m, pos);
+    return inclusive ? c >= 0 : c > 0;
   });
   return index === -1 ? 0 : index;
 }

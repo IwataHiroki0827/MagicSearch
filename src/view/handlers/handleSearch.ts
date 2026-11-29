@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import { isSupportedScheme, isBinaryFile } from '../../utils/FileUtils';
+import { buildSearchRegex } from '../../core/regex';
 import type { SearchMessage, ShowResultsMessage, WebviewMessage } from '../../types';
 
 export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage | WebviewMessage): Promise<void> {
@@ -11,41 +12,47 @@ export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage 
 
   const searchMsg = msg as SearchMessage;
 
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
-    console.log('No active text editor');
-    return;
-  }
-
-  const document = editor.document;
-  if (!document) {
-    console.log('No document in active editor');
-    return;
-  }
-
-  if (!isSupportedScheme(document.uri)) {
-    sendErrorResult(view, searchMsg.sectionId, 'Unsupported file type');
-    return;
-  }
-
-  if (isBinaryFile(document.uri)) {
-    sendErrorResult(view, searchMsg.sectionId, 'Cannot search in binary files');
-    return;
-  }
-
-  console.log('Searching in file:', document.uri.fsPath);
-
   if (!searchMsg.text?.trim()) {
     MagicSearchController.clearHighlight(searchMsg.sectionId);
     sendEmptyResult(view, searchMsg.sectionId);
     return;
   }
 
+  // 壊れた正規表現は検索を始める前に知らせ、前の結果とハイライトを消す
+  const compiled = buildSearchRegex({
+    query: searchMsg.text,
+    caseSensitive: searchMsg.caseSensitive,
+    word: searchMsg.word,
+    regex: searchMsg.regex
+  });
+  if (!compiled.ok) {
+    MagicSearchController.resetSection(searchMsg.sectionId);
+    sendErrorResult(view, searchMsg.sectionId, `正規表現が正しくありません: ${compiled.error}`);
+    return;
+  }
+
+  // テキストのエディタが要るのは範囲検索だけ。タブ・プロジェクト全体の検索は、
+  // 出力パネルなどにフォーカスがあっても検索する
+  const editor = vscode.window.activeTextEditor;
+  const document = editor && isSupportedScheme(editor.document.uri) ? editor.document : undefined;
+  if (searchMsg.rangeMode) {
+    if (!document) {
+      sendErrorResult(view, searchMsg.sectionId, '範囲検索は、テキストのエディタを開いてから使ってください');
+      return;
+    }
+    if (isBinaryFile(document.uri)) {
+      sendErrorResult(view, searchMsg.sectionId, 'Cannot search in binary files');
+      return;
+    }
+  }
+
   if (MagicSearchController.isSearching(searchMsg.sectionId)) {
     MagicSearchController.cancelSearch(searchMsg.sectionId);
   }
 
-  const { text, baseOffset } = prepareSearchText(document, searchMsg);
+  const { text, baseOffset } = document
+    ? prepareSearchText(document, searchMsg)
+    : { text: undefined, baseOffset: 0 };
 
   const progressCallback = (processed: number, total: number) => {
     view.webview.postMessage({

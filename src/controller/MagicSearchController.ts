@@ -8,7 +8,7 @@ import {
   findOptimalIndex,
   formatSearchError,
   toLocation,
-  SearchParams
+  CompiledSearch
 } from '../utils/SearchUtils';
 import { indexAfter } from '../core/ordering';
 import { DecorationCache } from '../utils/DecorationCache';
@@ -60,8 +60,10 @@ export class MagicSearchController {
     tabsOnlyMode?: boolean,
     progressCallback?: ProgressCallback
   ): Promise<SearchOutcome> {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor || !query?.trim()) {
+    // 出力パネルなどテキスト以外のエディタは使わない(範囲検索と「次の一致」の基準にだけ使う)
+    const active = vscode.window.activeTextEditor;
+    const editor = active && isSupportedScheme(active.document.uri) ? active : undefined;
+    if (!query?.trim()) {
       return 'done';
     }
 
@@ -96,7 +98,7 @@ export class MagicSearchController {
   }
 
   private static async executeSearch(
-    editor: vscode.TextEditor,
+    editor: vscode.TextEditor | undefined,
     options: SearchOptions,
     progressCallback?: ProgressCallback
   ): Promise<void> {
@@ -122,7 +124,7 @@ export class MagicSearchController {
 
         const result = await this.performSearch(
           options,
-          editor.document,
+          editor?.document,
           checkCancellation,
           (processed, total) => {
             progress.report({
@@ -151,11 +153,11 @@ export class MagicSearchController {
 
   private static async performSearch(
     options: SearchOptions,
-    document: vscode.TextDocument,
+    document: vscode.TextDocument | undefined,
     checkCancellation: CancellationCheck,
     progressCallback?: ProgressCallback
   ): Promise<SearchMatch[]> {
-    const searchText = options.text ?? document.getText();
+    const searchText = options.text ?? document?.getText() ?? '';
 
     const uris = await getSearchTargetFiles(
       options.rangeMode,
@@ -190,10 +192,10 @@ export class MagicSearchController {
 
   private static async searchInBatches(
     uris: vscode.Uri[],
-    regex: RegExp,
+    regex: CompiledSearch,
     options: SearchOptions,
     searchText: string,
-    document: vscode.TextDocument,
+    document: vscode.TextDocument | undefined,
     checkCancellation: CancellationCheck,
     progressCallback?: ProgressCallback
   ): Promise<SearchMatch[]> {
@@ -226,10 +228,10 @@ export class MagicSearchController {
 
   private static async searchInFile(
     uri: vscode.Uri,
-    regex: RegExp,
+    regex: CompiledSearch,
     options: SearchOptions,
     searchText: string,
-    originalDocument: vscode.TextDocument
+    originalDocument: vscode.TextDocument | undefined
   ): Promise<SearchMatch[]> {
     try {
       if (!isSupportedScheme(uri) || isBinaryFile(uri)) {
@@ -256,7 +258,7 @@ export class MagicSearchController {
     state: SectionState,
     matches: SearchMatch[],
     options: SearchOptions,
-    editor: vscode.TextEditor
+    editor: vscode.TextEditor | undefined
   ): Promise<void> {
     state.matchPositions = matches;
 
@@ -272,7 +274,7 @@ export class MagicSearchController {
       tabsOnlyMode: options.tabsOnlyMode,
       includePattern: options.includePattern,
       excludePattern: options.excludePattern,
-      range: options.rangeMode && options.text !== undefined
+      range: options.rangeMode && options.text !== undefined && editor
         ? {
           fileName: editor.document.fileName,
           start: options.baseOffset ?? 0,
@@ -304,7 +306,7 @@ export class MagicSearchController {
     state: SectionState,
     matches: SearchMatch[],
     options: SearchOptions,
-    editor: vscode.TextEditor
+    editor: vscode.TextEditor | undefined
   ): number {
     if (options.afterReplace && options.replacedIndex !== undefined && options.replacedPosition && options.replacedFileName) {
       return indexAfter(
@@ -322,8 +324,8 @@ export class MagicSearchController {
       matches,
       options.direction,
       state.currentIndex,
-      editor.selection.active,
-      editor.document.fileName
+      editor?.selection.active,
+      editor?.document.fileName
     );
   }
 
@@ -380,13 +382,17 @@ export class MagicSearchController {
     renderSection(state);
   }
 
-  public static async selectAndDecorate(editor: vscode.TextEditor, color: string, state: SectionState): Promise<void> {
+  public static async selectAndDecorate(
+    editor: vscode.TextEditor | undefined,
+    color: string,
+    state: SectionState
+  ): Promise<void> {
     const currentMatch = state.matchPositions[state.currentIndex];
     if (!currentMatch) {
       return;
     }
 
-    if (editor.document.fileName !== currentMatch.fileName) {
+    if (!editor || editor.document.fileName !== currentMatch.fileName) {
       const doc = await vscode.workspace.openTextDocument(currentMatch.fileName);
       editor = await vscode.window.showTextDocument(doc, { preview: false });
     }
@@ -435,6 +441,19 @@ export class MagicSearchController {
       state.matchPositions = [];
       state.currentIndex = 0;
       state.showCurrent = false;
+    }
+  }
+
+  /**
+   * 結果とハイライトを消し、検索語も忘れる(リアルタイム検索で前の語がよみがえらないように)。
+   * 壊れた正規表現で検索したときに使う
+   */
+  public static resetSection(sectionId: string): void {
+    this.clearHighlight(sectionId, false);
+    const state = this.sectionStates.get(sectionId);
+    if (state) {
+      state.searchParams = undefined;
+      state.scope = undefined;
     }
   }
 

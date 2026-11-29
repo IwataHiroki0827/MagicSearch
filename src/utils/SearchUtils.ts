@@ -14,22 +14,28 @@ export interface SearchMatch {
 
 export type SearchParams = SearchQuery;
 
-export function createSearchRegex(params: SearchParams): RegExp | null {
+/** 組み立てた検索。単語単位は一致の後で調べるので、正規表現と別に持つ */
+export interface CompiledSearch {
+  regex: RegExp;
+  wholeWord: boolean;
+}
+
+export function createSearchRegex(params: SearchParams): CompiledSearch | null {
   const result = buildSearchRegex(params);
   if (!result.ok) {
     console.error('Regular expression error:', result.error);
     return null;
   }
-  return result.regex;
+  return { regex: result.regex, wholeWord: result.wholeWord };
 }
 
 export function searchInText(
   text: string,
-  regex: RegExp,
+  search: CompiledSearch,
   document: vscode.TextDocument,
   baseOffset: number = 0
 ): SearchMatch[] {
-  return findMatchOffsets(text, regex).map(({ start, end }) => ({
+  return findMatchOffsets(text, search.regex, { wholeWord: search.wholeWord }).map(({ start, end }) => ({
     fileName: document.fileName,
     range: new vscode.Range(
       document.positionAt(baseOffset + start),
