@@ -18,23 +18,46 @@ export function findOpenDocument(uri: vscode.Uri): vscode.TextDocument | undefin
   return vscode.workspace.textDocuments.find(d => d.uri.toString() === key);
 }
 
-const utf8 = new TextDecoder('utf-8');
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+
+export type ReadResult =
+  | { kind: 'text'; text: string }
+  /** 大きすぎる・バイナリ: 検索しない */
+  | { kind: 'skip' }
+  /** UTF-8 として読めない(Shift_JIS など): VS Code に文字コードを解釈させて読む */
+  | { kind: 'notUtf8' };
 
 /**
- * ファイルを UTF-8 の文字列として読む。大きすぎるファイルと、中身がバイナリのファイルは undefined。
- * (UTF-8 以外の文字コードのファイルは文字化けしたまま検索される。開いている文書は VS Code の解釈を使う)
+ * ファイルを UTF-8 の文字列として読む(TextDocument を作らない)。
  */
-export async function readTextFile(uri: vscode.Uri): Promise<string | undefined> {
+export async function readTextFile(uri: vscode.Uri): Promise<ReadResult> {
+  // 大きなファイルは中身を読む前に外す
+  const stat = await vscode.workspace.fs.stat(uri);
+  if (stat.size > CONFIG.PERFORMANCE.MAX_FILE_SIZE_MB * 1024 * 1024) {
+    return { kind: 'skip' };
+  }
   const bytes = await vscode.workspace.fs.readFile(uri);
-  if (bytes.byteLength > CONFIG.PERFORMANCE.MAX_FILE_SIZE_MB * 1024 * 1024) {
-    return undefined;
-  }
   // 先頭 8KB に NUL があればバイナリとみなす(git や grep と同じ考え方)
-  const head = bytes.subarray(0, 8192);
-  if (head.includes(0)) {
-    return undefined;
+  if (bytes.subarray(0, 8192).includes(0)) {
+    return { kind: 'skip' };
   }
-  return utf8.decode(bytes);
+  try {
+    return { kind: 'text', text: utf8.decode(bytes) };
+  } catch {
+    return { kind: 'notUtf8' };
+  }
+}
+
+const DEFAULT_EXCLUDED_DIRS = new Set(['node_modules', 'build', 'dist', 'out', 'coverage', '.git', '.vscode', 'temp', 'tmp']);
+
+/**
+ * プロジェクト全体の検索で既定で外すフォルダ(CONFIG.SEARCH.DEFAULT_EXCLUDE_PATTERN と同じ)の下にあるか。
+ * リアルタイム検索で、最初の検索と同じ対象に絞るために使う
+ */
+export function isDefaultExcluded(fsPath: string): boolean {
+  const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(fsPath))?.uri.fsPath;
+  const rel = root && fsPath.startsWith(root) ? fsPath.slice(root.length) : fsPath;
+  return rel.split(/[\\/]/).some(seg => DEFAULT_EXCLUDED_DIRS.has(seg));
 }
 
 export function applyUserFilters(

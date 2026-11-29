@@ -20,9 +20,28 @@ function setupMessageHandlers() {
     if (!msg.sectionId) return;
     const state = window.StateManager.getSectionState(msg.sectionId);
 
+    // 編集で範囲がずれた。覚えるだけで、検索はしない(拡張側がリアルタイム検索で更新する)
+    if (msg.command === 'rangeChanged') {
+      if (state && state.rangeMode) {
+        state.rangeStart = msg.rangeStart;
+        state.rangeEnd = msg.rangeEnd;
+        state.rangeFileName = msg.rangeFileName || null;
+        window.StateManager.saveState();
+      }
+      return;
+    }
+
     if (msg.command === 'setSelectionRange') {
       state.rangeStart = msg.rangeStart;
       state.rangeEnd = msg.rangeEnd;
+      state.rangeFileName = msg.rangeFileName || null;
+      window.StateManager.saveState();
+      // ☰ をオンにしたときの検索は、範囲が届いてからする(先に検索すると文書全体を検索してしまう)
+      const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
+      const query = section && section.querySelector('[data-role="query"]');
+      if (query && query.value.trim()) {
+        window.SearchHandlers.search(undefined, query);
+      }
     }
 
     if (msg.command === 'showResults') {

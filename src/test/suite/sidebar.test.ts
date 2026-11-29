@@ -38,6 +38,9 @@ suite('サイドバー', () => {
     assert.match(v.html(), /script-src vscode-resource:;/);
     assert.doesNotMatch(v.html(), /<script>/);
     assert.match(v.html(), /src="[^"]*view\/html\/sidebar_main\.js"/);
+    // 置き換え漏れ(相対パスのまま)と、CSP で動かないインラインのイベントハンドラが無い
+    assert.doesNotMatch(v.html(), /(src|href)="(modules\/)?[\w.-]+\.(js|css)"/);
+    assert.doesNotMatch(v.html(), /\son[a-z]+=/i);
   });
 
   test('B2: サイドバーを開く前の右クリック検索を預かり、準備ができたら送る', () => {

@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { handleSearch } from '../../view/handlers/handleSearch';
 import { handleJumpTo } from '../../view/handlers/handleJumpTo';
-import { createFakeView, closeAllEditors, searchMsg, isResults, fixturePath, sleep } from '../helpers';
+import { createFakeView, closeAllEditors, searchMsg, isResults, fixturePath, sleep, openFixture } from '../helpers';
 
 /**
  * 速度の計測。MAGICSEARCH_PERF=1 のときだけ動く(普段の npm test では飛ばす)。
@@ -18,9 +18,13 @@ const N_FILES = 2000;
 const LINES_PER_FILE = 200;
 const BIG_MATCHES = 5000;
 const JUMPS = 50;
+// 回数と 1 回の上限は環境変数で変えられる(main の版は遅いので 1 回だけ長めに測る、など)
+const RUNS = Number(process.env.MAGICSEARCH_PERF_RUNS || 3);
+const RUN_TIMEOUT_MS = Number(process.env.MAGICSEARCH_PERF_RUN_TIMEOUT_MS || 600000);
 
 (enabled ? suite : suite.skip)('速度の計測', function () {
-  this.timeout(600000);
+  this.timeout(RUNS * RUN_TIMEOUT_MS + 120000);
+  const outDir = () => path.resolve(__dirname, '..', '..', '..', 'out');
   const genDir = () => fixturePath('perf-gen');
   const results: Record<string, unknown> = { label, nFiles: N_FILES, linesPerFile: LINES_PER_FILE };
 
@@ -53,25 +57,51 @@ const JUMPS = 50;
 
   test('プロジェクト全体の検索(2000 ファイル)', async () => {
     const runs: unknown[] = [];
-    for (let r = 0; r < 3; r++) {
+    results.projectSearch = runs;
+    fs.mkdirSync(outDir(), { recursive: true });
+    const timeline = path.join(outDir(), `perf-${label}.timeline.jsonl`);
+    fs.writeFileSync(timeline, '', 'utf-8');
+    const openedCount = () => vscode.workspace.textDocuments.filter(d => d.fileName.includes('perf-gen')).length;
+    // main の版は開いているエディタが無いとプロジェクト全体の検索も結果を返さない(B13)。条件を揃えるため 1 つ開いておく
+    await openFixture('a.txt');
+    for (let r = 0; r < RUNS; r++) {
       const fv = createFakeView();
       const rssBefore = process.memoryUsage().rss;
       const t0 = performance.now();
-      await handleSearch(fv.view, searchMsg(`p${r}`, 'needle_', { tabsOnlyMode: false, includePattern: 'f*.ts' }));
-      const res = await fv.waitFor(isResults(`p${r}`), 600000);
-      const ms = performance.now() - t0;
-      const opened = vscode.workspace.textDocuments.filter(d => d.fileName.includes('perf-gen')).length;
-      runs.push({
-        ms: Math.round(ms),
-        matches: res.matches.length,
-        openedDocuments: opened,
-        rssDeltaMB: Math.round((process.memoryUsage().rss - rssBefore) / 1024 / 1024),
-        resultBytes: JSON.stringify(res).length,
-      });
-      assert.strictEqual(res.matches.length, N_FILES);
+      // 終わらないときに「遅いだけ」か「止まっている」かを見分けるため、10 秒ごとに様子を残す
+      const sampler = setInterval(() => {
+        const last = fv.messages.at(-1);
+        fs.appendFileSync(timeline, JSON.stringify({
+          run: r,
+          elapsedMs: Math.round(performance.now() - t0),
+          messages: fv.messages.length,
+          lastCommand: last?.command,
+          lastProgress: last?.command === 'searchProgress' ? { processed: last.processed, total: last.total } : undefined,
+          openedDocuments: openedCount(),
+          rssMB: Math.round(process.memoryUsage().rss / 1024 / 1024),
+        }) + '\n', 'utf-8');
+      }, 10000);
+      try {
+        await handleSearch(fv.view, searchMsg(`p${r}`, 'needle_', { tabsOnlyMode: false, includePattern: 'f*.ts' }));
+        const res = await fv.waitFor(isResults(`p${r}`), RUN_TIMEOUT_MS);
+        runs.push({
+          ms: Math.round(performance.now() - t0),
+          matches: res.matches.length,
+          openedDocuments: openedCount(),
+          rssDeltaMB: Math.round((process.memoryUsage().rss - rssBefore) / 1024 / 1024),
+          resultBytes: JSON.stringify(res).length,
+        });
+        assert.strictEqual(res.matches.length, N_FILES);
+      } catch (e) {
+        runs.push({ timedOutAfterMs: Math.round(performance.now() - t0), messages: fv.messages.length, openedDocuments: openedCount(), error: String(e) });
+        throw e;
+      } finally {
+        clearInterval(sampler);
+        // 途中で落ちても、ここまでの数字を残す
+        fs.writeFileSync(path.join(outDir(), `perf-${label}.json`), JSON.stringify(results, null, 2), 'utf-8');
+      }
       await sleep(200);
     }
-    results.projectSearch = runs;
   });
 
   test('1 ファイル 5000 件の検索と、↓ で 50 回移る', async () => {

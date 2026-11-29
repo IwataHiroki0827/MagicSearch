@@ -6,3 +6,4 @@ node_modules
 test-fixtures/workspace/tmp-gen/
 .playwright-mcp/
 test-fixtures/workspace/perf-gen/
+test-fixtures/workspace/shot/

@@ -115,7 +115,8 @@ suite('検索(拡張側)', () => {
     const sel = vscode.window.activeTextEditor!.selection;
     assert.strictEqual(editor.document.getText(sel).toLowerCase(), 'foo');
     assert.strictEqual(sel.start.line, 1);
-    assert.strictEqual(sel.start.character, 7);
+    // 4 件目は 2 行目 "FOO foobar" の foobar の foo(4 文字目)
+    assert.strictEqual(sel.start.character, 4);
   });
 
   test('複数のセクションを同時に持てる', async () => {
@@ -124,7 +125,8 @@ suite('検索(拡張側)', () => {
     await handleSearch(fv.view, searchMsg('s1', 'foo', { color: '#ff0000' }));
     await handleSearch(fv.view, searchMsg('s2', 'bar', { color: '#00ff00' }));
     assert.strictEqual(MagicSearchController.getSectionState('s1')!.matchPositions.length, 5);
-    assert.strictEqual(MagicSearchController.getSectionState('s2')!.matchPositions.length, 1);
+    // 単語単位はオフなので "foo bar" と "foobar" の 2 か所
+    assert.strictEqual(MagicSearchController.getSectionState('s2')!.matchPositions.length, 2);
   });
 
   test('1 件置換すると、今の一致だけを置き換えて Webview に再検索を頼む', async () => {

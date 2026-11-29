@@ -72,7 +72,9 @@ export function writeTempFile(name: string, content: string): string {
 }
 
 export function removeTempDir(): void {
-  fs.rmSync(fixturePath('tmp-gen'), { recursive: true, force: true });
+  // Windows では VS Code のファイル監視がディレクトリを少しの間握り、EPERM になることがある(Node の maxRetries はこのためのもの)。
+  // 消せないまま残すとプロジェクト全体の検索の件数が狂うので、やり直しても駄目なら落とす
+  fs.rmSync(fixturePath('tmp-gen'), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
 export async function closeAllEditors(): Promise<void> {

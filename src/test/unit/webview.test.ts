@@ -8,6 +8,67 @@ suite('Webview: セクション', () => {
   let sb: Sidebar;
   teardown(() => sb?.close());
 
+  test('sidebar.html にインラインのスクリプトとイベントハンドラが無い(CSP で止まるため)', () => {
+    const html = require('fs').readFileSync(
+      require('path').resolve(__dirname, '..', '..', '..', 'src', 'view', 'html', 'sidebar.html'), 'utf-8');
+    assert.doesNotMatch(html, /<script>/);
+    assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/);
+    assert.doesNotMatch(html, /\son[a-z]+=/i);
+  });
+
+  test('セクションを消すと、そのファイルの折りたたみ状態も忘れる', () => {
+    sb = loadSidebar();
+    sb.doc.querySelector<HTMLElement>('.add-section-btn')!.click();
+    sb.win.StateManager.fileVisibilityStates.set('section-2-C:/w/a.ts', false);
+    sb.win.StateManager.fileVisibilityStates.set('section-1-C:/w/a.ts', false);
+    sb.sections()[1].querySelector<HTMLElement>('.remove-section-btn')!.click();
+    assert.deepStrictEqual([...sb.win.StateManager.fileVisibilityStates.keys()], ['section-1-C:/w/a.ts']);
+  });
+
+  test('☰ をオンにしたときは、範囲が届いてから検索する', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    sb.q(s1, 'query').value = 'foo';
+    sb.q(s1, 'rangeBtn').click();
+    assert.strictEqual(sb.posted.filter(m => m.command === 'search').length, 0, '範囲が届く前には検索しない');
+    assert.ok(sb.posted.some(m => m.command === 'getSelectionRange'));
+    sb.receive({ command: 'setSelectionRange', sectionId: 'section-1', rangeStart: 4, rangeEnd: 9 });
+    const msg = sb.posted.filter(m => m.command === 'search').at(-1);
+    assert.strictEqual(msg.rangeMode, true);
+    assert.strictEqual(msg.rangeStart, 4);
+    assert.strictEqual(msg.rangeEnd, 9);
+  });
+
+  test('範囲のファイル名を検索に添え、編集でずれた範囲(rangeChanged)は覚えるだけで検索しない', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    sb.q(s1, 'query').value = 'foo';
+    sb.q(s1, 'rangeBtn').click();
+    sb.receive({ command: 'setSelectionRange', sectionId: 'section-1', rangeStart: 4, rangeEnd: 9, rangeFileName: 'C:/w/a.ts' });
+    assert.strictEqual(sb.posted.filter(m => m.command === 'search').at(-1).rangeFileName, 'C:/w/a.ts');
+
+    const searches = sb.posted.filter(m => m.command === 'search').length;
+    sb.receive({ command: 'rangeChanged', sectionId: 'section-1', rangeStart: 6, rangeEnd: 11, rangeFileName: 'C:/w/a.ts' });
+    assert.strictEqual(sb.posted.filter(m => m.command === 'search').length, searches, 'rangeChanged では検索しない');
+
+    sb.q(s1, 'searchBtn').click();
+    const msg = sb.posted.filter(m => m.command === 'search').at(-1);
+    assert.strictEqual(msg.rangeStart, 6);
+    assert.strictEqual(msg.rangeEnd, 11);
+  });
+
+  test('☰ をオフにしたら、届いた rangeChanged で範囲を持ち直さない', () => {
+    sb = loadSidebar();
+    const s1 = sb.sections()[0];
+    sb.q(s1, 'rangeBtn').click();
+    sb.receive({ command: 'setSelectionRange', sectionId: 'section-1', rangeStart: 4, rangeEnd: 9, rangeFileName: 'C:/w/a.ts' });
+    sb.q(s1, 'rangeBtn').click();
+    sb.receive({ command: 'rangeChanged', sectionId: 'section-1', rangeStart: 6, rangeEnd: 11, rangeFileName: 'C:/w/a.ts' });
+    const st = sb.win.StateManager.getSectionState('section-1');
+    assert.strictEqual(st.rangeStart, null);
+    assert.strictEqual(st.rangeFileName, null);
+  });
+
   test('初期化の後で webviewReady を送る', () => {
     sb = loadSidebar();
     assert.ok(sb.posted.some(m => m.command === 'webviewReady'));

@@ -4,9 +4,13 @@
 
 A powerful search extension that enables multiple simultaneous searches with color-coded highlighting for each search pattern.
 
-![MagicSearch sidebar with two search sections: "search" (case sensitive, 2 results, 2nd selected) and "results" (green highlight, replace box open, 3 results)](docs/images/sidebar-dark.png)
+![MagicSearch in VS Code: two search sections, "results" in green and "regex" in red, highlighted at the same time in the editor, each with its match count and a list of matching lines](docs/images/magicsearch-in-vscode.png)
 
 The sidebar follows your color theme, including high contrast themes, and works in narrow sidebars.
+
+| Dark (replace box open) | High contrast | Light, narrow sidebar |
+| --- | --- | --- |
+| ![Sidebar in a dark theme with the replace box open](docs/images/sidebar-dark.png) | ![Sidebar in a high contrast theme](docs/images/sidebar-hc.png) | ![Sidebar in a light theme at 260px width](docs/images/sidebar-light-narrow.png) |
 
 ## ✨ Key Features
 
@@ -58,6 +62,8 @@ The sidebar follows your color theme, including high contrast themes, and works 
 2. Enter replacement text
 3. Execute **single replace** or **replace all**
 
+While a search is still running, replacing is refused with a message; replace after it finishes. If a file changed after the search and the current match moved, single replace refreshes the results and asks you to replace again instead of replacing the wrong text.
+
 ## 🔧 Search Options
 
 | Button | Feature | Description |
@@ -78,6 +84,8 @@ The sidebar follows your color theme, including high contrast themes, and works 
 - `*` matches any characters and `?` matches one character. Other words match if the file name or path contains them
 - An invalid regular expression is reported in the result header, and the previous results are cleared
 - Searching tabs or the whole project works even when the focus is on a panel (e.g. Output); only range search needs a text editor
+- Range search (**☰**) uses the text selected when you turn it on. With no selection (just a cursor) it asks you to select a range instead of searching the whole file, and it only searches the file the range was selected in
+- When you edit above or inside the range, the range moves and grows with the text
 - Press **Enter** to apply filters
 
 ### Recommended Patterns
@@ -139,7 +147,7 @@ Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magi
 ### Real-time Search Optimization
 - **Debounce**: Wait 500ms after file edit before re-searching
 - **Differential updates**: Update the result list only when matches change (count or position)
-- **No document loading**: Project search reads files that are not open directly, without loading them as editor documents (open files are searched including unsaved edits)
+- **No document loading**: Project search reads files that are not open directly, without loading them as editor documents (open files are searched including unsaved edits; files that are not valid UTF-8 are opened so that your `files.encoding` setting is respected; files over 10 MB are skipped)
 - **Light navigation**: ↑↓ and clicking a result only move the current mark; the result list is not rebuilt
 - **Quiet progress**: Only project-wide searches show a notification; tab and range searches show progress in the status bar
 - **Batch processing**: Efficiently process multiple files in parallel

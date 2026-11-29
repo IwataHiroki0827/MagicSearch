@@ -1,6 +1,8 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { handleSearch } from '../../view/handlers/handleSearch';
+import { handleReplaceOne } from '../../view/handlers/handleReplaceOne';
+import { handleReplaceAll } from '../../view/handlers/handleReplaceAll';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import {
   createFakeView, openFixture, closeAllEditors, searchMsg, isResults, fixturePath,
@@ -61,6 +63,41 @@ suite('検索の意味(拡張側)', () => {
     await handleSearch(fv.view, searchMsg('s1', 'foo', { tabsOnlyMode: false }));
     const res = await fv.waitFor(isResults('s1'));
     assert.ok(res.matches.length >= 6);
+  });
+
+  test('空の範囲(カーソルだけ)では、文書全体を検索せず理由を返す', async () => {
+    const a = await openFixture('a.txt');
+    const fv = createFakeView();
+    await handleSearch(fv.view, searchMsg('s1', 'foo', { rangeMode: true, rangeStart: 4, rangeEnd: 4, rangeFileName: a.document.fileName }));
+    const res = await fv.waitFor(isResults('s1'));
+    assert.match(res.error, /範囲を選んで/);
+    assert.strictEqual(res.matches.length, 0);
+    assert.ok(!MagicSearchController.getSectionState('s1')?.matchPositions.length, '一致を持たない');
+  });
+
+  test('別のファイルで選んだ範囲を、今のファイルに当てない', async () => {
+    await openFixture('a.txt');
+    const fv = createFakeView();
+    await handleSearch(fv.view, searchMsg('s1', 'foo', { rangeMode: true, rangeStart: 0, rangeEnd: 3, rangeFileName: fixturePath('b.ts') }));
+    const res = await fv.waitFor(isResults('s1'));
+    assert.match(res.error, /b\.ts.*開いてから/);
+  });
+
+  test('検索の途中は、古い位置で置換しない', async () => {
+    const a = await openFixture('a.txt');
+    const before = a.document.getText();
+    const fv = createFakeView();
+    await handleSearch(fv.view, searchMsg('s1', 'foo'));
+    await fv.waitFor(isResults('s1'));
+    const state = MagicSearchController.getSectionState('s1')!;
+    state.isSearching = true; // 検索が走っている間の状態を作る
+    try {
+      await handleReplaceOne(fv.view, { command: 'replaceOne', sectionId: 's1', replaceText: 'zzz' });
+      await handleReplaceAll(fv.view, { command: 'replaceAll', sectionId: 's1', replaceText: 'zzz' });
+    } finally {
+      state.isSearching = false;
+    }
+    assert.strictEqual(a.document.getText(), before);
   });
 
   test('B13: 範囲検索はエディタが無いと理由を返す', async () => {

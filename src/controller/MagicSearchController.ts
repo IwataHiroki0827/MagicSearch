@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
-import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile } from '../utils/FileUtils';
+import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile, isDefaultExcluded } from '../utils/FileUtils';
 import {
   createSearchRegex,
   searchInText,
@@ -24,12 +24,16 @@ import type {
 } from '../types';
 
 /** 検索の結末。cancelled のときは、後から始まった検索が結果を送るので何もしない */
-export type SearchOutcome = 'done' | 'cancelled' | 'error';
+export type SearchOutcome = 'done' | 'cancelled' | 'userCancelled' | 'error';
+
+/** 利用者が通知の「キャンセル」で止めた */
+class UserCancellationError extends vscode.CancellationError {}
 
 export class MagicSearchController {
   private static sectionStates = new Map<string, SectionState>();
   private static searchCancellationTokens = new Map<string, vscode.CancellationTokenSource>();
   private static webviewUpdateCallback?: (sectionId: string, state: SectionState) => void;
+  private static rangeChangeCallback?: (sectionId: string, range: { fileName: string; start: number; end: number }) => void;
 
   /**
    * Webview更新コールバックを登録
@@ -38,6 +42,16 @@ export class MagicSearchController {
     callback: (sectionId: string, state: SectionState) => void
   ): void {
     this.webviewUpdateCallback = callback;
+  }
+
+  /**
+   * 範囲検索の範囲が編集でずれたときに呼ぶコールバックを登録する。
+   * 画面側も範囲を持つので、ずれを知らせないと次の検索で古い範囲を送ってくる
+   */
+  public static setRangeChangeCallback(
+    callback: (sectionId: string, range: { fileName: string; start: number; end: number }) => void
+  ): void {
+    this.rangeChangeCallback = callback;
   }
 
   public static async search(
@@ -59,6 +73,9 @@ export class MagicSearchController {
       return 'done';
     } catch (error) {
       this.handleSearchError(sectionId, error);
+      if (error instanceof UserCancellationError) {
+        return 'userCancelled';
+      }
       return error instanceof vscode.CancellationError ? 'cancelled' : 'error';
     }
   }
@@ -86,8 +103,11 @@ export class MagicSearchController {
         cancellable: true
       }, async (progress, token) => {
         const checkCancellation: CancellationCheck = () => {
-          if (token.isCancellationRequested || cancellationTokenSource.token.isCancellationRequested) {
+          if (cancellationTokenSource.token.isCancellationRequested) {
             throw new vscode.CancellationError();
+          }
+          if (token.isCancellationRequested) {
+            throw new UserCancellationError();
           }
         };
 
@@ -223,8 +243,16 @@ export class MagicSearchController {
       if (uri.scheme !== 'file') {
         return [];
       }
-      const text = await readTextFile(uri);
-      return text === undefined ? [] : searchInRawText(text, regex, uri.fsPath);
+      const read = await readTextFile(uri);
+      if (read.kind === 'text') {
+        return searchInRawText(read.text, regex, uri.fsPath);
+      }
+      if (read.kind === 'notUtf8') {
+        // UTF-8 でないファイルは、files.encoding などの設定どおりに VS Code に読ませる
+        const opened = await vscode.workspace.openTextDocument(uri);
+        return searchInText(opened.getText(), regex, opened, 0);
+      }
+      return [];
     } catch (error) {
       console.warn('Error processing file:', uri.toString(), error);
       return [];
@@ -408,6 +436,10 @@ export class MagicSearchController {
   }
 
   public static clearHighlight(sectionId: string, deleteState: boolean = true): void {
+    if (deleteState) {
+      // 走っている検索が終わってから、消したセクションのハイライトを描き直さないように止める
+      this.cancelSearch(sectionId);
+    }
     const state = this.sectionStates.get(sectionId);
     if (!state) {
       return;
@@ -432,11 +464,30 @@ export class MagicSearchController {
    * 壊れた正規表現で検索したときに使う
    */
   public static resetSection(sectionId: string): void {
+    // 走っている検索が終わって、前の語の結果がよみがえらないように止める
+    this.cancelSearch(sectionId);
     this.clearHighlight(sectionId, false);
     const state = this.sectionStates.get(sectionId);
     if (state) {
       state.searchParams = undefined;
       state.scope = undefined;
+    }
+  }
+
+  /**
+   * セクションの一致があるファイルのうち、開いている文書を今の中身で検索し直す(置換の前に使う)。
+   * fileName を渡すと、そのファイルだけ
+   */
+  public static async refreshOpenDocuments(sectionId: string, fileName?: string): Promise<void> {
+    const state = this.sectionStates.get(sectionId);
+    if (!state) {
+      return;
+    }
+    const files = new Set(fileName ? [fileName] : state.matchPositions.map(m => m.fileName));
+    for (const doc of vscode.workspace.textDocuments) {
+      if (files.has(doc.fileName)) {
+        await this.reSearchInFile(sectionId, doc);
+      }
     }
   }
 
@@ -453,12 +504,16 @@ export class MagicSearchController {
     document: vscode.TextDocument,
     changes: readonly vscode.TextDocumentContentChangeEvent[]
   ): void {
-    for (const [, state] of this.sectionStates) {
+    for (const [sectionId, state] of this.sectionStates) {
       const range = state.scope?.range;
       if (!range || range.fileName !== document.fileName) {
         continue;
       }
-      for (const change of changes) {
+      const before = { start: range.start, end: range.end };
+      // rangeOffset は変更前の文書の座標。後ろの変更から当てれば、前の変更の座標は変わらないので、
+      // 渡された順序に頼らず後ろから順に当てる(複数カーソル・全置換)
+      const ordered = [...changes].sort((a, b) => b.rangeOffset - a.rangeOffset);
+      for (const change of ordered) {
         const changeStart = change.rangeOffset;
         const changeEnd = change.rangeOffset + change.rangeLength;
         const delta = change.text.length - change.rangeLength;
@@ -469,6 +524,9 @@ export class MagicSearchController {
           range.start = Math.min(range.start, changeStart);
           range.end = Math.max(changeStart + change.text.length, range.end + delta);
         }
+      }
+      if (range.start !== before.start || range.end !== before.end) {
+        this.rangeChangeCallback?.(sectionId, { ...range });
       }
     }
   }
@@ -492,8 +550,9 @@ export class MagicSearchController {
     if (scope?.range && scope.range.fileName !== fileName) {
       return;
     }
-    if (!scope?.range && !scope?.tabsOnlyMode &&
-      filterByPatterns([fileName], f => f, scope?.includePattern, scope?.excludePattern).length === 0) {
+    if (!scope?.range && !scope?.tabsOnlyMode && (
+      isBinaryFile(document.uri) || isDefaultExcluded(fileName) ||
+      filterByPatterns([fileName], f => f, scope?.includePattern, scope?.excludePattern).length === 0)) {
       return;
     }
 

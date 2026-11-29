@@ -38,7 +38,8 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 | 拡張 → Webview | `setCurrentIndex` | 「今の位置」だけが変わった(↑↓・クリック) |
 | 拡張 → Webview | `updateResults` | リアルタイム検索で結果が変わった |
 | 拡張 → Webview | `addSectionWithSearch` | 右クリック検索 |
-| 拡張 → Webview | `replaceOneComplete` / `search` / `setSelectionRange` | 置換の後の再検索の依頼 / 範囲 |
+| 拡張 → Webview | `replaceOneComplete` / `search` / `setSelectionRange` | 置換の後の再検索の依頼 / 範囲(オフセットと選んだファイル名。エディタが無ければ null) |
+| 拡張 → Webview | `rangeChanged` | 編集でずれた範囲。Webview は覚えるだけで検索しない(範囲は拡張側の `scope.range` が正本で、Webview は次の検索で送るための写し) |
 
 型と検証は `src/types/index.ts`(`isJumpToMessage`・`isReplaceMessage`)と `MagicSearchSidebarView.isSearchMessage`。
 
@@ -50,6 +51,13 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 | `npm test` | `src/test/suite/` の統合テスト。テスト用の VS Code を起動し、`test-fixtures/workspace` を開いて拡張側の処理を呼ぶ | する |
 
 型検査は `npx tsc -p . --noEmit`、lint は `npm run lint`。
+
+`npm test` には、環境変数で動く条件付きのテストが 2 つある(普段は飛ばす)。
+
+| 環境変数 | 中身 |
+|---|---|
+| `MAGICSEARCH_PERF=1`(`MAGICSEARCH_PERF_LABEL`・`_RUNS`・`_RUN_TIMEOUT_MS`) | `perf.test.ts`。2000 ファイルのプロジェクト全体の検索と、1 ファイル 5000 件での移動を測り、`out/perf-<label>.json` と 10 秒ごとの様子 `out/perf-<label>.timeline.jsonl` に書く。main の版と比べるときは、main の worktree にこのファイルと `helpers.ts` を写して同じ条件で回す |
+| `MAGICSEARCH_SHOT=1`(`MAGICSEARCH_SHOT_HOLD_MS`) | `screenshot.test.ts`。本物の拡張のコマンドで 2 語を検索した場面を作り、`out/shot-ready` を置いて止まる。その間に外からウィンドウを撮る(README の `docs/images/magicsearch-in-vscode.png`) |
 
 ## Webview のプレビュー
 

@@ -82,6 +82,7 @@ function getSectionState(sectionId) {
       rangeMode: false,
       rangeStart: null,
       rangeEnd: null,
+      rangeFileName: null,
       color: '#ffff00',
       tabsOnlyMode: true,
       resultScrollTop: 0
@@ -114,6 +115,9 @@ function saveState() {
       options: state.options,
       tabsOnlyMode: state.tabsOnlyMode,
       rangeMode: state.rangeMode,
+      rangeStart: state.rangeStart,
+      rangeEnd: state.rangeEnd,
+      rangeFileName: state.rangeFileName,
       resultOpen: state.resultOpen,
       replaceBoxOpen: replaceBox ? (replaceBox.style.display !== 'none') : false
     });
@@ -215,6 +219,9 @@ function restoreSectionState(section, sectionData) {
   state.options = sectionData.options || { case: false, word: false, regex: false };
   state.tabsOnlyMode = sectionData.tabsOnlyMode !== undefined ? sectionData.tabsOnlyMode : true;
   state.rangeMode = sectionData.rangeMode || false;
+  state.rangeStart = state.rangeMode && sectionData.rangeStart != null ? sectionData.rangeStart : null;
+  state.rangeEnd = state.rangeMode && sectionData.rangeEnd != null ? sectionData.rangeEnd : null;
+  state.rangeFileName = state.rangeMode && sectionData.rangeFileName ? sectionData.rangeFileName : null;
   state.resultOpen = sectionData.resultOpen !== undefined ? sectionData.resultOpen : true;
   state.color = sectionData.color || '#ffff00';
   
@@ -251,7 +258,12 @@ function toggleFileVisibility(sectionId, fileName, headerElement) {
   const key = `${sectionId}-${fileName}`;
   const currentState = fileVisibilityStates.get(key) ?? true; // デフォルトは表示
   const newState = !currentState;
-  fileVisibilityStates.set(key, newState);
+  // 既定(表示)に戻ったものは覚えない(保存する状態を増やさない)
+  if (newState) {
+    fileVisibilityStates.delete(key);
+  } else {
+    fileVisibilityStates.set(key, newState);
+  }
   
   // 同じファイルブロック内のマッチアイテムを取得
   const fileBlock = headerElement.closest('.result-file-block');
