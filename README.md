@@ -41,6 +41,7 @@ A powerful search extension that enables multiple simultaneous searches with col
 2. **Right-click** → "**Start Magic Search**"
 3. New section is added and search starts immediately
 4. Text is highlighted with a random color
+5. Works even if the MagicSearch sidebar has never been opened in the window
 
 ### Multi-Search
 1. Click **+ button** to add new search section

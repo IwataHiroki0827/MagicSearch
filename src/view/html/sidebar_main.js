@@ -5,9 +5,6 @@ document.addEventListener('DOMContentLoaded', () => {
   console.log('DOM Content Loaded - Initializing MagicSearch');
 
   window.MessageHandlers.setupMessageHandlers();
-
-  // Extension側にWebView準備完了を通知
-  vscode.postMessage({ command: 'webviewReady' });
   
   const restored = window.StateManager.restoreState();
   
@@ -44,6 +41,10 @@ document.addEventListener('DOMContentLoaded', () => {
     console.error('Add section button not found!');
   }
   
+  // セクションの復元とイベントの登録が終わってから、拡張に準備完了を知らせる
+  // (先に知らせると、預かっていた右クリック検索が復元の途中に届く)
+  vscode.postMessage({ command: 'webviewReady' });
+
   console.log('Initialization complete');
 });
 

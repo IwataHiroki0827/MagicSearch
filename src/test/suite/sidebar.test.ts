@@ -1,0 +1,58 @@
+import * as assert from 'assert';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { MagicSearchSidebarView } from '../../view/MagicSearchSidebarView';
+
+/**
+ * サイドバーの生成と、拡張からサイドバーへの依頼(改修計画の B2)。
+ */
+function createResolvableView() {
+  const posted: any[] = [];
+  let onMessage: ((m: any) => void) | undefined;
+  const webview = {
+    options: {},
+    html: '',
+    cspSource: 'vscode-resource:',
+    asWebviewUri: (u: vscode.Uri) => u,
+    postMessage: (m: any) => { posted.push(m); return Promise.resolve(true); },
+    onDidReceiveMessage: (h: (m: any) => void) => { onMessage = h; return { dispose() { /* noop */ } }; },
+  };
+  const view = {
+    webview,
+    visible: true,
+    onDidChangeVisibility: () => ({ dispose() { /* noop */ } }),
+  } as unknown as vscode.WebviewView;
+  return { view, posted, send: (m: any) => onMessage?.(m), html: () => webview.html };
+}
+
+suite('サイドバー', () => {
+  const extensionRoot = vscode.Uri.file(path.resolve(__dirname, '..', '..', '..'));
+
+  test('サイドバーの HTML を作れる', () => {
+    const provider = new MagicSearchSidebarView(extensionRoot);
+    const v = createResolvableView();
+    provider.resolveWebviewView(v.view);
+    assert.match(v.html(), /data-role="query"/);
+  });
+
+  test('B2: サイドバーを開く前の右クリック検索を預かり、準備ができたら送る', () => {
+    const provider = new MagicSearchSidebarView(extensionRoot);
+    provider.startSearchWithSelection('hello', '#ff0080');
+
+    const v = createResolvableView();
+    provider.resolveWebviewView(v.view);
+    assert.strictEqual(v.posted.length, 0, '準備完了の前には送らない');
+
+    v.send({ command: 'webviewReady' });
+    assert.deepStrictEqual(v.posted.at(-1), { command: 'addSectionWithSearch', selectedText: 'hello', color: '#ff0080' });
+  });
+
+  test('準備ができた後の右クリック検索は、すぐに送る', () => {
+    const provider = new MagicSearchSidebarView(extensionRoot);
+    const v = createResolvableView();
+    provider.resolveWebviewView(v.view);
+    v.send({ command: 'webviewReady' });
+    provider.startSearchWithSelection('world', '#00ff00');
+    assert.strictEqual(v.posted.at(-1).selectedText, 'world');
+  });
+});

@@ -241,6 +241,17 @@ function addSection() {
   clone.querySelectorAll('[data-role="focusLine"]').forEach(span => span.textContent = '');
   const replaceBox = clone.querySelector('[data-role="replaceBox"]');
   if (replaceBox) replaceBox.style.display = 'none';
+  const replaceToggleBtn = clone.querySelector('[data-role="replaceToggleBtn"]');
+  if (replaceToggleBtn) replaceToggleBtn.textContent = '⮟';
+
+  // 複製元の Aa/[ab]/.*/☰ の有効表示を写さない(新しいセクションの設定はすべてオフ)
+  clone.querySelectorAll('[data-role="caseBtn"], [data-role="wordBtn"], [data-role="regexBtn"], [data-role="rangeBtn"]').forEach(optBtn => {
+    optBtn.style.background = '';
+    optBtn.style.color = '';
+  });
+  clone.querySelectorAll('[data-role="resultStatus"]').forEach(span => span.removeAttribute('title'));
+  clone.querySelectorAll('[data-role="toggleIcon"]').forEach(icon => icon.textContent = '▼');
+  clone.querySelectorAll('[data-role="resultList"]').forEach(list => list.style.display = 'block');
 
   // スコープボタンの初期状態を設定（新しいセクション）
   clone.querySelectorAll('[data-role="scopeBtn"]').forEach(btn => {
