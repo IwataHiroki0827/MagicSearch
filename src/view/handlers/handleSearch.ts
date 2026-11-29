@@ -127,7 +127,8 @@ function isSearchMessage(msg: WebviewMessage): msg is SearchMessage {
 }
 
 function checkRange(msg: SearchMessage, document: vscode.TextDocument): string | undefined {
-  if (msg.rangeStart == null || msg.rangeEnd == null || msg.rangeEnd <= msg.rangeStart) {
+  if (msg.rangeStart === null || msg.rangeStart === undefined ||
+      msg.rangeEnd === null || msg.rangeEnd === undefined || msg.rangeEnd <= msg.rangeStart) {
     return '範囲検索は、エディタで範囲を選んでから ☰ を押してください';
   }
   if (msg.rangeFileName && msg.rangeFileName !== document.fileName) {
@@ -140,7 +141,7 @@ function prepareSearchText(document: vscode.TextDocument, msg: SearchMessage): {
   let text = document.getText();
   let baseOffset = 0;
 
-  if (msg.rangeMode && msg.rangeStart != null && msg.rangeEnd != null) {
+  if (msg.rangeMode && typeof msg.rangeStart === 'number' && typeof msg.rangeEnd === 'number') {
     try {
       const start = document.positionAt(msg.rangeStart);
       const end = document.positionAt(msg.rangeEnd);

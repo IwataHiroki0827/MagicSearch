@@ -29,5 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // セクションの復元とイベントの登録が終わってから、拡張に準備完了を知らせる
   // (先に知らせると、預かっていた右クリック検索が復元の途中に届く)
-  vscode.postMessage({ command: 'webviewReady' });
+  // 画面にあるセクションの ID を添える(拡張は、これ以外のセクションのハイライトを消す)
+  const sectionIds = [...document.querySelectorAll('.section-frame')].map(s => s.dataset.sectionId);
+  vscode.postMessage({ command: 'webviewReady', sectionIds });
 });

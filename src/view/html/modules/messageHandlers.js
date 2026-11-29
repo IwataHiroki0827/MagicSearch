@@ -48,6 +48,8 @@ function setupMessageHandlers() {
       state.matches = msg.matches;
       state.currentIndex = msg.currentIndex;
       state.lines = msg.lines;
+      // 結果が届いた検索の条件。検索欄の Enter は、これと同じ条件なら次の一致へ移る
+      state.lastSearchKey = state.sentSearchKey;
       window.SearchHandlers.updateResultView(msg.sectionId);
 
       // 検索できなかった理由(壊れた正規表現など)を件数の欄に出す
@@ -122,17 +124,32 @@ function handleIncrementalUpdate(sectionId, matches, totalMatches, currentIndex,
 }
 
 /**
- * 選択テキストで新しいセクションを追加し、検索を実行する
+ * 使っていないセクション(検索語・置換・include/exclude が空で、結果が無く、オプションが既定のまま)。
+ * 右クリック検索は、これがあれば新しいセクションを足さずにここを使う(空のセクションが上に残らないように)
+ */
+function findUnusedSection() {
+  return [...document.querySelectorAll('.section-frame')].find(section => {
+    const state = window.StateManager.getSectionState(section.dataset.sectionId);
+    const value = role => {
+      const input = section.querySelector(`[data-role="${role}"]`);
+      return input ? input.value.trim() : '';
+    };
+    const optionsOff = !state.options.case && !state.options.word && !state.options.regex;
+    return !value('query') && !value('replaceText') && !value('includePattern') && !value('excludePattern') &&
+      (!state.matches || state.matches.length === 0) && optionsOff && !state.rangeMode && state.tabsOnlyMode;
+  });
+}
+
+/**
+ * 選択テキストで検索する。使っていないセクションがあればそこを使い、無ければセクションを足す
  */
 function addSectionWithSelectedText(selectedText, color) {
-  console.log(`Adding new section with selected text: "${selectedText}" and color: ${color}`);
-
-  // 新しいセクションを追加
-  window.EventHandlers.addSection();
-
-  // 最後に追加されたセクションを取得
-  const sections = document.querySelectorAll('.section-frame');
-  const newSection = sections[sections.length - 1];
+  let newSection = findUnusedSection();
+  if (!newSection) {
+    window.EventHandlers.addSection();
+    const sections = document.querySelectorAll('.section-frame');
+    newSection = sections[sections.length - 1];
+  }
   const sectionId = newSection.dataset.sectionId;
 
   // 検索テキストと色を設定

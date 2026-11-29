@@ -85,10 +85,33 @@ function toggleReplaceBox(btn) {
 }
 
 /**
- * 検索欄の Enter: 検索だけする(今の位置は動かさない)
+ * 検索欄の Enter / Shift+Enter(VS Code の検索窓と同じ)。
+ * 語・オプション・対象を変えた後の最初の Enter は検索だけする(今の位置は動かさない)。
+ * 同じ条件の結果が出ていれば、Enter で次の一致、Shift+Enter で前の一致へ移る
  */
 function onQueryKeyDown(event, input) {
-  if (event.key === 'Enter') {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const sectionId = window.StateManager.getSectionIdFromElem(input);
+  const state = window.StateManager.getSectionState(sectionId);
+  const sameSearch = state.lastSearchKey !== undefined &&
+    state.lastSearchKey === window.SearchHandlers.searchKey(sectionId);
+  if (sameSearch && state.matches && state.matches.length > 0) {
+    moveCurrent(input, event.shiftKey ? -1 : 1);
+    return;
+  }
+  window.SearchHandlers.search(undefined, input);
+}
+
+/**
+ * 検索欄の入力。空にしたら、Enter を待たずに結果とハイライトを消す(VS Code の検索窓と同じ)。
+ * 消さないと、欄は空なのに前の語のハイライトが残り、リアルタイム検索で付け直され続ける。
+ * サイドバーを隠して開き直すと欄は空で復元されるので、何がハイライトされているかも分からなくなる
+ */
+function onQueryInput(input) {
+  window.StateManager.saveState();
+  if (!input.value.trim()) {
+    // 空の検索は、拡張側で結果とハイライトを消すだけ
     window.SearchHandlers.search(undefined, input);
   }
 }
@@ -165,11 +188,36 @@ function toColorInputValue(vscodeColor, fallback = '#ffff00') {
   return fallback;
 }
 
-/** VS Code の Ctrl+F のハイライト色(セクションの既定の色) */
+/**
+ * 同じ色相で、彩度と明るさを最大にした色(カラーピッカーの四角の右上の色)。
+ * テーマの検索の色は半透明の前提で暗めなので、透明度を捨てるとハイライトが暗く見える
+ */
+function toVividColor(hex) {
+  const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(hex);
+  if (!m) return hex;
+  const [r, g, b] = [m[1], m[2], m[3]].map(v => parseInt(v, 16) / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0; // 灰色(色相が無い)は赤にする(ピッカーの既定の色相と同じ)
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  // 色相 h(0〜6)の、彩度 1・明るさ 1 の色
+  const channel = n => {
+    const k = (n + h) % 6;
+    const v = 1 - Math.max(0, Math.min(k, 4 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  };
+  return `#${channel(5)}${channel(3)}${channel(1)}`;
+}
+
+/** セクションの既定の色。VS Code の Ctrl+F のハイライト色の色相で、いちばん鮮やかな色 */
 function defaultHighlightColor() {
   const raw = getComputedStyle(document.documentElement)
     .getPropertyValue('--vscode-editor-findMatchHighlightBackground');
-  return toColorInputValue(raw);
+  return toVividColor(toColorInputValue(raw));
 }
 
 /**
@@ -225,7 +273,7 @@ function bindSectionEvents(section) {
   const save = () => window.StateManager.saveState();
 
   on('query', 'keydown', function (e) { onQueryKeyDown(e, this); });
-  on('query', 'input', save);
+  on('query', 'input', function () { onQueryInput(this); });
   on('replaceText', 'keydown', function (e) { onReplaceKeyDown(e, this); });
   on('replaceText', 'input', save);
   on('includePattern', 'keydown', function (e) { onFilterPatternKeyDown(e, this); });
@@ -286,6 +334,7 @@ window.EventHandlers = {
   onFilterPatternKeyDown,
   moveCurrent,
   toColorInputValue,
+  toVividColor,
   defaultHighlightColor,
   addSection,
   removeSection,

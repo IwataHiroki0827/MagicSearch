@@ -248,6 +248,9 @@ function restoreSectionState(section, sectionData) {
         window.SearchHandlers.search(undefined, queryInput);
       }
     }, 100); // DOM更新後に実行
+  } else {
+    // 検索欄が空のセクションは、拡張側に残っているハイライトを消す(画面を作り直す前の検索が残っていることがある)
+    vscode.postMessage({ command: 'clearHighlight', sectionId });
   }
 }
 

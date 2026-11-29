@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
-import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile, isDefaultExcluded } from '../utils/FileUtils';
+import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile, isProjectSearchTarget } from '../utils/FileUtils';
 import {
   createSearchRegex,
   searchInText,
@@ -29,9 +29,24 @@ export type SearchOutcome = 'done' | 'cancelled' | 'userCancelled' | 'error';
 /** 利用者が通知の「キャンセル」で止めた */
 class UserCancellationError extends vscode.CancellationError {}
 
+/** 1 回の検索で数える、VS Code に開かせたファイルの数(上限を超えた分は検索しない) */
+interface NonUtf8Budget {
+  opened: number;
+  skipped: number;
+}
+
 export class MagicSearchController {
   private static sectionStates = new Map<string, SectionState>();
   private static searchCancellationTokens = new Map<string, vscode.CancellationTokenSource>();
+  /** 検索の途中に編集された文書。検索が終わってから検索し直す(途中に読んだ中身は古いことがある) */
+  private static pendingReSearch = new Map<string, Set<vscode.TextDocument>>();
+
+  /**
+   * 検索の進み具合を出す関数。テストでは差し替えて、通知の「キャンセル」や、
+   * 検索が返ってから結果を書くまでの間の取り消しを再現する
+   */
+  public static runWithProgress: typeof vscode.window.withProgress =
+    (options, task) => vscode.window.withProgress(options, task);
   private static webviewUpdateCallback?: (sectionId: string, state: SectionState) => void;
   private static rangeChangeCallback?: (sectionId: string, range: { fileName: string; start: number; end: number }) => void;
 
@@ -70,13 +85,34 @@ export class MagicSearchController {
 
     try {
       await this.executeSearch(editor, searchOptions, progressCallback);
-      return 'done';
     } catch (error) {
       this.handleSearchError(sectionId, error);
       if (error instanceof UserCancellationError) {
+        this.pendingReSearch.delete(sectionId);
         return 'userCancelled';
       }
-      return error instanceof vscode.CancellationError ? 'cancelled' : 'error';
+      if (error instanceof vscode.CancellationError) {
+        // 後から始まった検索が、預かった文書を検索し直す
+        return 'cancelled';
+      }
+      this.pendingReSearch.delete(sectionId);
+      return 'error';
+    }
+    await this.flushPendingReSearch(sectionId);
+    return 'done';
+  }
+
+  /** 検索の途中に編集された文書を、終わった検索の語と対象で検索し直す */
+  private static async flushPendingReSearch(sectionId: string): Promise<void> {
+    const docs = this.pendingReSearch.get(sectionId);
+    if (!docs) {
+      return;
+    }
+    this.pendingReSearch.delete(sectionId);
+    for (const doc of docs) {
+      if (!doc.isClosed) {
+        await this.reSearchInFile(sectionId, doc);
+      }
     }
   }
 
@@ -93,8 +129,9 @@ export class MagicSearchController {
     const cancellationTokenSource = new vscode.CancellationTokenSource();
     this.searchCancellationTokens.set(options.sectionId, cancellationTokenSource);
 
+    const budget: NonUtf8Budget = { opened: 0, skipped: 0 };
     try {
-      const matches = await vscode.window.withProgress({
+      const matches = await this.runWithProgress({
         // 時間のかかるプロジェクト全体の検索だけ通知を出す。タブ・範囲の検索はステータスバーに出す
         location: options.tabsOnlyMode || options.rangeMode
           ? vscode.ProgressLocation.Window
@@ -115,6 +152,7 @@ export class MagicSearchController {
           options,
           editor?.document,
           checkCancellation,
+          budget,
           (processed, total) => {
             progress.report({
               message: `${processed}/${total} ファイル処理済み`,
@@ -128,7 +166,20 @@ export class MagicSearchController {
         return result;
       });
 
+      // withProgress が返ってから続きが動くまでの間に、セクションの削除や後の検索で取り消されていたら、
+      // 消えたセクションの状態に結果を書かない
+      if (cancellationTokenSource.token.isCancellationRequested) {
+        throw new vscode.CancellationError();
+      }
+
       await this.handleSearchResults(state, matches, options, editor);
+
+      if (budget.skipped > 0) {
+        vscode.window.showWarningMessage(
+          `MagicSearch: 文字コードを VS Code に判定させるファイルが多いため、${budget.skipped} 個のファイルを検索しませんでした` +
+          `(1 回の検索で開くのは ${CONFIG.PERFORMANCE.MAX_OPENED_NON_UTF8_FILES} 個まで。include で対象を絞ってください)`
+        );
+      }
 
     } finally {
       // 後から始まった検索のトークンと状態を消さない
@@ -144,6 +195,7 @@ export class MagicSearchController {
     options: SearchOptions,
     document: vscode.TextDocument | undefined,
     checkCancellation: CancellationCheck,
+    budget: NonUtf8Budget,
     progressCallback?: ProgressCallback
   ): Promise<SearchMatch[]> {
     const searchText = options.text ?? document?.getText() ?? '';
@@ -173,6 +225,7 @@ export class MagicSearchController {
       searchText,
       document,
       checkCancellation,
+      budget,
       progressCallback
     );
 
@@ -186,6 +239,7 @@ export class MagicSearchController {
     searchText: string,
     document: vscode.TextDocument | undefined,
     checkCancellation: CancellationCheck,
+    budget: NonUtf8Budget,
     progressCallback?: ProgressCallback
   ): Promise<SearchMatch[]> {
     const result: SearchMatch[] = [];
@@ -196,7 +250,7 @@ export class MagicSearchController {
       checkCancellation();
 
       const batch = uris.slice(i, i + CONFIG.PERFORMANCE.BATCH_SIZE);
-      const batchPromises = batch.map(uri => this.searchInFile(uri, regex, options, searchText, document));
+      const batchPromises = batch.map(uri => this.searchInFile(uri, regex, options, searchText, document, budget));
 
       const batchResults = await Promise.all(batchPromises);
 
@@ -220,7 +274,8 @@ export class MagicSearchController {
     regex: CompiledSearch,
     options: SearchOptions,
     searchText: string,
-    originalDocument: vscode.TextDocument | undefined
+    originalDocument: vscode.TextDocument | undefined,
+    budget: NonUtf8Budget
   ): Promise<SearchMatch[]> {
     try {
       if (!isSupportedScheme(uri) || isBinaryFile(uri)) {
@@ -247,8 +302,13 @@ export class MagicSearchController {
       if (read.kind === 'text') {
         return searchInRawText(read.text, regex, uri.fsPath);
       }
-      if (read.kind === 'notUtf8') {
-        // UTF-8 でないファイルは、files.encoding などの設定どおりに VS Code に読ませる
+      if (read.kind === 'needsVscode') {
+        // 文字コードの推定(files.autoGuessEncoding)などは VS Code に任せる。TextDocument を作るので数を絞る
+        if (budget.opened >= CONFIG.PERFORMANCE.MAX_OPENED_NON_UTF8_FILES) {
+          budget.skipped++;
+          return [];
+        }
+        budget.opened++;
         const opened = await vscode.workspace.openTextDocument(uri);
         return searchInText(opened.getText(), regex, opened, 0);
       }
@@ -400,6 +460,10 @@ export class MagicSearchController {
     if (!editor || editor.document.fileName !== currentMatch.fileName) {
       const doc = await vscode.workspace.openTextDocument(currentMatch.fileName);
       editor = await vscode.window.showTextDocument(doc, { preview: false });
+      // ファイルを開いている間にセクションが消されたら、描き直さない(消したハイライトが戻り、二度と消せなくなる)
+      if (this.sectionStates.get(state.sectionId) !== state) {
+        return;
+      }
     }
 
     const currentRange = currentMatch.range;
@@ -439,9 +503,14 @@ export class MagicSearchController {
     if (deleteState) {
       // 走っている検索が終わってから、消したセクションのハイライトを描き直さないように止める
       this.cancelSearch(sectionId);
+      this.pendingReSearch.delete(sectionId);
     }
     const state = this.sectionStates.get(sectionId);
     if (!state) {
+      if (deleteState) {
+        // 状態が無くてもデコレーションだけ残っていることがある(消した後に描き直された等)。dispose で全エディタから消える
+        DecorationCache.removeSection(sectionId);
+      }
       return;
     }
 
@@ -456,6 +525,20 @@ export class MagicSearchController {
       state.matchPositions = [];
       state.currentIndex = 0;
       state.showCurrent = false;
+    }
+  }
+
+  /**
+   * 画面にあるセクション(sectionIds)以外の、状態とハイライトをすべて消す。
+   * Webview を作り直したとき、画面から消す手段の無いハイライトを残さないために使う
+   */
+  public static clearSectionsExcept(sectionIds: readonly string[]): void {
+    const keep = new Set(sectionIds);
+    const ids = new Set([...this.sectionStates.keys(), ...DecorationCache.getSectionIds()]);
+    for (const id of ids) {
+      if (!keep.has(id)) {
+        this.clearHighlight(id);
+      }
     }
   }
 
@@ -475,19 +558,137 @@ export class MagicSearchController {
   }
 
   /**
-   * セクションの一致があるファイルのうち、開いている文書を今の中身で検索し直す(置換の前に使う)。
-   * fileName を渡すと、そのファイルだけ
+   * セクションの一致があるファイルを、今の中身で検索し直す(置換の前に使う)。fileName を渡すと、そのファイルだけ。
+   * 開いている文書は未保存の編集を含めて、開いていないファイルはディスクから読み直す
+   * (プロジェクト全体の検索の後に git checkout などで外から変わっても、古い位置で置換しない)
    */
-  public static async refreshOpenDocuments(sectionId: string, fileName?: string): Promise<void> {
+  public static async refreshFiles(sectionId: string, fileName?: string): Promise<void> {
     const state = this.sectionStates.get(sectionId);
-    if (!state) {
+    if (!state?.searchParams || state.isSearching) {
       return;
     }
-    const files = new Set(fileName ? [fileName] : state.matchPositions.map(m => m.fileName));
-    for (const doc of vscode.workspace.textDocuments) {
-      if (files.has(doc.fileName)) {
-        await this.reSearchInFile(sectionId, doc);
+    // 検索のたびに新しいオブジェクトになるので、読み直しの間に別の検索が始まって終わったことも見分けられる
+    const params = state.searchParams;
+    const regex = createSearchRegex(params);
+    if (!regex) {
+      return;
+    }
+    const files = [...new Set(fileName ? [fileName] : state.matchPositions.map(m => m.fileName))];
+    const openDocs = new Map(vscode.workspace.textDocuments.map(d => [d.fileName, d] as const));
+    const byFile = new Map<string, SearchMatch[]>();
+    for (let i = 0; i < files.length; i += CONFIG.PERFORMANCE.BATCH_SIZE) {
+      const batch = files.slice(i, i + CONFIG.PERFORMANCE.BATCH_SIZE);
+      const results = await Promise.all(batch.map(f => {
+        const doc = openDocs.get(f);
+        return doc && !doc.isClosed
+          ? Promise.resolve(this.searchOpenDocument(state, regex, doc))
+          : this.searchClosedFile(state, regex, f);
+      }));
+      // 読めなかったファイル(undefined)は、前の一致を残す
+      batch.forEach((f, j) => {
+        const found = results[j];
+        if (found) {
+          byFile.set(f, found);
+        }
+      });
+    }
+    // 読み直しの間に、セクションが消されたり別の検索が始まったり終わったりしたら書かない
+    if (!this.isSameSearch(sectionId, state, params)) {
+      return;
+    }
+    const changed = this.replaceFileMatches(state, byFile);
+    this.afterFileMatchesUpdated(sectionId, state, changed);
+  }
+
+  /** 開いている文書を、前回の検索の範囲(範囲検索なら範囲の中だけ)で検索する */
+  private static searchOpenDocument(state: SectionState, regex: CompiledSearch, document: vscode.TextDocument): SearchMatch[] {
+    const text = document.getText();
+    const { start, end } = this.clampRange(state, text.length);
+    return searchInText(text.slice(start, end), regex, document, start);
+  }
+
+  /**
+   * セクションが、params で検索した状態のまま残っているか(消されていない・検索の途中でない・別の検索で置き換わっていない)。
+   * await の後で、古い検索の結果を書かないために使う
+   */
+  public static isSameSearch(sectionId: string, state: SectionState, params: SectionState['searchParams']): boolean {
+    return this.sectionStates.get(sectionId) === state && !state.isSearching && state.searchParams === params;
+  }
+
+  /**
+   * 開いていないファイルをディスクから読み直して検索する。消えていれば一致なし。
+   * 消えた以外の理由で読めなければ undefined(前の一致を残す。ロック中などで一致が黙って消えないように)
+   */
+  private static async searchClosedFile(
+    state: SectionState,
+    regex: CompiledSearch,
+    fileName: string
+  ): Promise<SearchMatch[] | undefined> {
+    const uri = vscode.Uri.file(fileName);
+    try {
+      const read = await readTextFile(uri);
+      if (read.kind === 'text') {
+        return searchInRawText(read.text, regex, fileName, this.clampRange(state, read.text.length));
       }
+      if (read.kind === 'needsVscode') {
+        return this.searchOpenDocument(state, regex, await vscode.workspace.openTextDocument(uri));
+      }
+      return [];
+    } catch (error) {
+      if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') {
+        // 消されたファイル(untitled の文書を閉じた後など)
+        return [];
+      }
+      console.warn('[refreshFiles] Could not re-read', fileName, error);
+      return undefined;
+    }
+  }
+
+  /** 範囲検索の範囲を文書の長さに収める。範囲検索でなければ全体 */
+  private static clampRange(state: SectionState, length: number): { start: number; end: number } {
+    const range = state.scope?.range;
+    if (!range) {
+      return { start: 0, end: length };
+    }
+    const start = Math.max(0, Math.min(range.start, length));
+    return { start, end: Math.max(start, Math.min(range.end, length)) };
+  }
+
+  /**
+   * ファイルごとの新しい一致で、セクションの一致を差し替える。「今の位置」は、前に指していた一致の位置を基準に選び直す。
+   * 一致の数か位置が変わったら true
+   */
+  private static replaceFileMatches(state: SectionState, byFile: Map<string, SearchMatch[]>): boolean {
+    let changed = false;
+    for (const [fileName, newMatches] of byFile) {
+      const old = state.matchPositions.filter(m => m.fileName === fileName);
+      if (old.length !== newMatches.length || old.some((m, i) => !m.range.isEqual(newMatches[i].range))) {
+        changed = true;
+      }
+    }
+
+    const oldCurrent = state.matchPositions[state.currentIndex];
+    const others = state.matchPositions.filter(m => !byFile.has(m.fileName));
+    state.matchPositions = sortSearchMatches([...others, ...[...byFile.values()].flat()]);
+
+    if (state.matchPositions.length === 0) {
+      state.currentIndex = 0;
+    } else if (oldCurrent) {
+      state.currentIndex = indexAfter(state.matchPositions.map(toLocation), toLocation(oldCurrent), true);
+    } else {
+      state.currentIndex = Math.min(state.currentIndex, state.matchPositions.length - 1);
+    }
+    return changed;
+  }
+
+  private static afterFileMatchesUpdated(sectionId: string, state: SectionState, changed: boolean): void {
+    // 一致が消えたエディタからもハイライトを消すため、必ず描き直す
+    if (state.color) {
+      this.applyHighlightToAllEditors(state.color, state);
+    }
+    // 件数が同じでも位置が変われば、結果一覧の行番号と行の文字列を更新する
+    if (changed && this.webviewUpdateCallback) {
+      this.webviewUpdateCallback(sectionId, state);
     }
   }
 
@@ -532,27 +733,25 @@ export class MagicSearchController {
   }
 
   /**
-   * 1 つのファイルの中だけを、前回と同じ検索語・オプション・対象で検索し直す(リアルタイム検索)
+   * 1 つのファイルの中だけを、前回と同じ検索語・オプション・対象で検索し直す(リアルタイム検索)。
+   * 検索の途中は文書を預かり、検索が終わってから検索し直す
    */
   public static async reSearchInFile(
     sectionId: string,
     document: vscode.TextDocument
   ): Promise<void> {
     const state = this.getSectionState(sectionId);
-    if (!state || state.isSearching || !state.searchParams) {
+    if (!state) {
       return;
     }
-
-    const fileName = document.fileName;
-    const scope = state.scope;
-
-    // 前回の検索の対象に入らないファイルは触らない
-    if (scope?.range && scope.range.fileName !== fileName) {
+    // 最初の検索の途中は searchParams がまだ無いので、それより先に見る
+    if (state.isSearching) {
+      const pending = this.pendingReSearch.get(sectionId) ?? new Set<vscode.TextDocument>();
+      pending.add(document);
+      this.pendingReSearch.set(sectionId, pending);
       return;
     }
-    if (!scope?.range && !scope?.tabsOnlyMode && (
-      isBinaryFile(document.uri) || isDefaultExcluded(fileName) ||
-      filterByPatterns([fileName], f => f, scope?.includePattern, scope?.excludePattern).length === 0)) {
+    if (!state.searchParams || !this.isInSearchScope(state, document)) {
       return;
     }
 
@@ -561,46 +760,24 @@ export class MagicSearchController {
       if (!regex) {
         return;
       }
-
-      let text = document.getText();
-      let baseOffset = 0;
-      if (scope?.range) {
-        const start = Math.max(0, Math.min(scope.range.start, text.length));
-        const end = Math.max(start, Math.min(scope.range.end, text.length));
-        text = text.slice(start, end);
-        baseOffset = start;
-      }
-      const newFileMatches = searchInText(text, regex, document, baseOffset);
-
-      const oldFileMatches = state.matchPositions.filter(m => m.fileName === fileName);
-      const changed = oldFileMatches.length !== newFileMatches.length ||
-        oldFileMatches.some((m, i) => !m.range.isEqual(newFileMatches[i].range));
-
-      // 「今の位置」は、編集の前に指していた一致の位置を基準に選び直す
-      const oldCurrent = state.matchPositions[state.currentIndex];
-
-      const otherMatches = state.matchPositions.filter(m => m.fileName !== fileName);
-      state.matchPositions = sortSearchMatches([...otherMatches, ...newFileMatches]);
-
-      if (state.matchPositions.length === 0) {
-        state.currentIndex = 0;
-      } else if (oldCurrent) {
-        state.currentIndex = indexAfter(state.matchPositions.map(toLocation), toLocation(oldCurrent), true);
-      } else {
-        state.currentIndex = Math.min(state.currentIndex, state.matchPositions.length - 1);
-      }
-
-      // 一致が消えたエディタからもハイライトを消すため、必ず描き直す
-      if (state.color) {
-        this.applyHighlightToAllEditors(state.color, state);
-      }
-
-      // 件数が同じでも位置が変われば、結果一覧の行番号と行の文字列を更新する
-      if (changed && this.webviewUpdateCallback) {
-        this.webviewUpdateCallback(sectionId, state);
-      }
+      const byFile = new Map([[document.fileName, this.searchOpenDocument(state, regex, document)]]);
+      const changed = this.replaceFileMatches(state, byFile);
+      this.afterFileMatchesUpdated(sectionId, state, changed);
     } catch (error) {
-      console.error(`[reSearchInFile] Error re-searching in ${fileName}:`, error);
+      console.error(`[reSearchInFile] Error re-searching in ${document.fileName}:`, error);
     }
+  }
+
+  /** 前回の検索の対象に入る文書か(範囲検索は範囲を選んだファイル、プロジェクト全体は最初の検索と同じ絞り込み) */
+  private static isInSearchScope(state: SectionState, document: vscode.TextDocument): boolean {
+    const scope = state.scope;
+    if (scope?.range) {
+      return scope.range.fileName === document.fileName;
+    }
+    if (scope?.tabsOnlyMode) {
+      return true;
+    }
+    return !isBinaryFile(document.uri) && isProjectSearchTarget(document.uri) &&
+      filterByPatterns([document.fileName], f => f, scope?.includePattern, scope?.excludePattern).length > 0;
   }
 }

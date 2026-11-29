@@ -87,10 +87,33 @@ function buildSearchMessage(sectionId, direction, extra = {}) {
 }
 
 /**
+ * 検索の条件(語・オプション・対象)を 1 つの文字列にする。
+ * 検索欄の Enter で、出ている結果が今の条件のものか(次の一致へ移ってよいか)を見分けるのに使う
+ */
+function searchKey(sectionId) {
+  const m = buildSearchMessage(sectionId, undefined);
+  return JSON.stringify([
+    m.text, m.caseSensitive, m.word, m.regex, m.rangeMode, m.rangeStart, m.rangeEnd, m.rangeFileName,
+    m.includePattern, m.excludePattern, m.tabsOnlyMode
+  ]);
+}
+
+/**
+ * 送った検索の条件を覚える。結果(showResults)が届くまでは lastSearchKey を空にしておき、
+ * 検索の途中の Enter が前の語の結果の中で移動しないようにする
+ */
+function rememberSearchKey(sectionId) {
+  const state = window.StateManager.getSectionState(sectionId);
+  state.sentSearchKey = searchKey(sectionId);
+  state.lastSearchKey = undefined;
+}
+
+/**
  * 検索実行(elem はセクションの中の要素)
  */
 function search(direction, elem) {
   const sectionId = window.StateManager.getSectionIdFromElem(elem);
+  rememberSearchKey(sectionId);
   vscode.postMessage(buildSearchMessage(sectionId, direction));
 }
 
@@ -98,6 +121,7 @@ function search(direction, elem) {
  * 1 件置換の後、置換した位置の次の一致を「今の位置」にして検索し直す
  */
 function searchAfterReplace(sectionId, replacedIndex, replacedPosition, replacedFileName, totalMatches) {
+  rememberSearchKey(sectionId);
   vscode.postMessage(buildSearchMessage(sectionId, undefined, {
     afterReplace: true,
     replacedIndex,
@@ -322,6 +346,7 @@ function replaceAll(btn) {
 // エクスポート
 window.SearchHandlers = {
   buildSearchMessage,
+  searchKey,
   search,
   searchAfterReplace,
   jumpTo,

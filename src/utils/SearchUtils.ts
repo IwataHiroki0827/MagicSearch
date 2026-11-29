@@ -56,15 +56,23 @@ export function searchInText(
  * 開いていないファイルの中身(文字列)を検索する。TextDocument を作らない
  * (作ると拡張ホストのメモリが増え、言語の拡張が解析を始める)
  */
-export function searchInRawText(text: string, search: CompiledSearch, fileName: string): SearchMatch[] {
-  const offsets = findMatchOffsets(text, search.regex, { wholeWord: search.wholeWord });
+export function searchInRawText(
+  text: string,
+  search: CompiledSearch,
+  fileName: string,
+  range?: { start: number; end: number }
+): SearchMatch[] {
+  // 範囲検索では範囲の中だけを検索し、位置は文書全体の座標で返す
+  const base = range ? range.start : 0;
+  const target = range ? text.slice(range.start, range.end) : text;
+  const offsets = findMatchOffsets(target, search.regex, { wholeWord: search.wholeWord });
   if (offsets.length === 0) {
     return [];
   }
   const index = new LineIndex(text);
   return offsets.map(({ start, end }) => {
-    const s = index.positionAt(start);
-    const e = index.positionAt(end);
+    const s = index.positionAt(base + start);
+    const e = index.positionAt(base + end);
     return {
       fileName,
       range: new vscode.Range(s.line, s.character, e.line, e.character),

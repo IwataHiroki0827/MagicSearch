@@ -19,13 +19,14 @@
             <input
               type="text"
               placeholder="検索する文字列"
-              aria-label="検索する文字列(Enter で検索)"
+              title="Enter で検索。結果が出たら Enter で次の一致、Shift+Enter で前の一致"
+              aria-label="検索する文字列(Enter で検索。結果が出たら Enter で次の一致、Shift+Enter で前の一致)"
               class="ms-input"
               data-role="query"
             />
             <button class="ms-btn" title="検索(Enter)" aria-label="検索" data-role="searchBtn">🔍</button>
-            <button class="ms-btn" title="次の一致(F3)" aria-label="次の一致" data-role="searchDown">↓</button>
-            <button class="ms-btn" title="前の一致(Shift+F3)" aria-label="前の一致" data-role="searchUp">↑</button>
+            <button class="ms-btn" title="次の一致(検索欄で Enter / F3)" aria-label="次の一致" data-role="searchDown">↓</button>
+            <button class="ms-btn" title="前の一致(検索欄で Shift+Enter / Shift+F3)" aria-label="前の一致" data-role="searchUp">↑</button>
             <button class="ms-btn" title="選択範囲の中だけを検索" aria-label="選択範囲の中だけを検索" aria-pressed="false" data-role="rangeBtn">&#9776;</button>
           </div>
           <div class="row replace-box" style="display:none;" data-role="replaceBox">

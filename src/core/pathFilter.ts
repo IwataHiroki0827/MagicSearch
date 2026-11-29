@@ -40,6 +40,17 @@ export function compilePathPatterns(patterns: string[]): PathMatcher {
   return (fullPath) => compiled.some(m => m(fullPath));
 }
 
+/**
+ * 相対パスのどこかの区間が、除外するフォルダの名前と同じか(大文字小文字は区別しない)。
+ * 最後の区間(ファイル名)は見ない(`out` という名前のファイルは外さない。findFiles の `**\/out/**` と同じ)
+ */
+export function isUnderExcludedDir(relativePath: string, excludedDirs: readonly string[]): boolean {
+  const dirs = new Set(excludedDirs.map(d => d.toLowerCase()));
+  const segments = relativePath.split(/[\\/]/).filter(s => s.length > 0);
+  segments.pop();
+  return segments.some(seg => dirs.has(seg.toLowerCase()));
+}
+
 /** include に当たり、exclude に当たらないものだけを残す(空の欄は条件なし) */
 export function filterByPatterns<T>(
   items: T[],

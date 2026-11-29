@@ -4,7 +4,7 @@
 
 | 層 | 場所 | vscode への依存 | 役割 |
 |---|---|---|---|
-| core | `src/core/` | なし | 正規表現の組み立て・一致位置の列挙・行の索引・include/exclude の絞り込み・結果の並び順 |
+| core | `src/core/` | なし | 正規表現の組み立て・一致位置の列挙・行の索引・include/exclude と既定で外すフォルダの判定・結果の並び順・ファイルの文字コードの見分け(`encoding.ts`) |
 | utils | `src/utils/` | あり | core と vscode の型(`Range`・`TextDocument`・`Uri`)をつなぐ。対象ファイルの列挙、デコレーションのキャッシュ |
 | controller | `src/controller/MagicSearchController.ts` | あり | セクションごとの検索状態、検索の実行と取り消し、ハイライトの適用 |
 | events | `src/events/EditorEventHandlers.ts` | あり | エディタの切り替え・編集に合わせたハイライトの再適用とリアルタイム検索 |
@@ -13,14 +13,52 @@
 
 vscode に依存しない処理は `src/core/` に置く。ここは Node だけで単体テストできる。
 
+## ファイルの読み方
+
+プロジェクト全体の検索は、開いていないファイルを TextDocument にせず `FileUtils.readTextFile` で読む。
+VS Code が開いたときと同じ文字列になるように、VS Code の判定の順に寄せる。
+
+1. 10 MB を超えるファイルは読まない
+2. BOM(UTF-8・UTF-16 LE/BE)があれば、その符号化で読む
+3. 先頭に NUL があれば、NUL の位置で BOM の無い UTF-16 を推定する。推定できなければバイナリとして外す
+4. `files.autoGuessEncoding` が無効で `files.encoding` が UTF-8 以外なら、UTF-8 として読めるファイルもその符号化で読む(VS Code と同じ。違うと置換の桁がずれる)
+5. それ以外は、UTF-8 として読めれば UTF-8。読めなければ、推定が無効なら読めない文字を置き換えて UTF-8 で読む
+6. 推定が有効で UTF-8 として読めないとき・TextDecoder が読めない符号化(`cp437` など)のときだけ、`openTextDocument` で VS Code に読ませる。TextDocument を作るので、1 回の検索で `CONFIG.PERFORMANCE.MAX_OPENED_NON_UTF8_FILES`(200)個までにし、超えた分は検索せずに警告で知らせる
+
+既定で外すフォルダ(`node_modules`・`build`・`out` など)は `CONFIG.SEARCH.DEFAULT_EXCLUDED_DIRS` の 1 か所にあり、
+findFiles の除外と `FileUtils.isProjectSearchTarget`(最初の検索の後の絞り込みと、リアルタイム検索の対象の判定)の両方が使う。
+名前は大文字小文字を区別しない。ワークスペースの外のファイルはプロジェクト全体の検索の対象にしない(findFiles と同じ)。
+
+## 置換の前の取り直しと、検索の途中の編集
+
+- 置換(1 件・全部)の前に `MagicSearchController.refreshFiles` で、一致のあるファイルを今の中身で検索し直す。
+  開いている文書は未保存の編集を含めて、開いていないファイルはディスクから読み直す(検索の後に `git checkout` などで外から変わったとき)。
+  1 件置換は、今の一致が動いていたら置換せずに結果を更新して知らせる。
+  消えたファイルは一致なしにし、ロック中などで読めなかったファイルは前の一致を残す。
+  読み直しの間に別の検索が始まったり終わったりしたら(`isSameSearch`: `searchParams` が別のオブジェクトになる)置換しない
+- 検索の途中に編集された文書は `reSearchInFile` が預かり(`pendingReSearch`)、検索が終わってから検索し直す。
+  検索が取り消されたとき(後の検索が始まった)は、後の検索が終わったときに検索し直す
+- `withProgress` が返ってから結果を書くまでの間にも取り消し(セクションの削除・後の検索)を確かめ、消えたセクションに結果を書かない
+
+## ハイライトを残さないための決まり
+
+拡張は「最後に実行した検索」を覚えて、リアルタイム検索でハイライトを付け直し続ける。画面の検索欄と食い違うと、
+欄に無い語のハイライトが残り続ける(`:` が消えない、という報告があった)。そこで次を守る。
+
+- 検索欄を空にしたら、Enter を待たずに空の検索を送り、結果とハイライトを消す
+- Webview は隠すと破棄され、表示し直すと保存した状態から作り直す(`retainContextWhenHidden` は使わない)。
+  作り直したとき、検索欄が空のセクションは `clearHighlight` を送り、画面に無いセクションは `webviewReady` の `sectionIds` で拡張が消す
+- セクションの削除(`clearHighlight`)は、状態が無くてもデコレーションの種類を dispose する(dispose すると全エディタから消える)
+- await の後で描き直す処理(`selectAndDecorate`)は、その間にセクションが消されていたら描かない(消したセクションのデコレーションを作り直すと、二度と消せない)
+
 ## Webview のスクリプト
 
 | ファイル | 役割 |
 |---|---|
 | `modules/stateManager.js` | セクションごとの状態、保存と復元(`vscode.setState`)、ボタンの表示(`setPressed`・`setScopeButton`・`resetSectionView`) |
-| `modules/searchHandlers.js` | 検索メッセージの組み立て(`buildSearchMessage`。ここだけで作る)、結果一覧の描画、「今の位置」だけの軽い更新 |
-| `modules/eventHandlers.js` | ボタン・入力欄の操作、セクションの追加と削除 |
-| `modules/messageHandlers.js` | 拡張から届くメッセージの処理 |
+| `modules/searchHandlers.js` | 検索メッセージの組み立て(`buildSearchMessage`。ここだけで作る)、結果一覧の描画、「今の位置」だけの軽い更新。最後に送った検索の条件(`searchKey`)を覚える |
+| `modules/eventHandlers.js` | ボタン・入力欄の操作、セクションの追加と削除。検索欄の Enter は、条件が最後の検索と同じで結果があれば次の一致へ(Shift+Enter で前へ)、違えば検索する。既定の色(テーマの検索の色の色相で、彩度と明るさを最大にした色) |
+| `modules/messageHandlers.js` | 拡張から届くメッセージの処理。右クリック検索は、使っていない空のセクション(入力が空・結果なし・オプションが既定)があればそこを使い、無ければセクションを足す |
 | `sidebar_main.js` | 起動。復元とイベントの登録が終わってから `webviewReady` を送る |
 
 Webview には CSP を入れ、スクリプトは拡張の中のファイルだけを読む(インラインのスクリプトは使わない)。
@@ -29,7 +67,7 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 
 | 向き | command | 中身 |
 |---|---|---|
-| Webview → 拡張 | `webviewReady` | 準備完了。預かっていた右クリック検索を送ってよい |
+| Webview → 拡張 | `webviewReady` | 準備完了。預かっていた右クリック検索を送ってよい。画面にあるセクションの ID(`sectionIds`)を添え、拡張はそれ以外のセクションの状態とハイライトを消す(`clearSectionsExcept`) |
 | Webview → 拡張 | `search` | 検索語・オプション・対象(`SearchMessage`) |
 | Webview → 拡張 | `jumpTo` | 番号の一致へ移る(`JumpToMessage`) |
 | Webview → 拡張 | `replaceOne` / `replaceAll` | 置換(`ReplaceMessage`。1 件置換は画面の番号を送る) |
@@ -51,6 +89,9 @@ Webview には CSP を入れ、スクリプトは拡張の中のファイルだ�
 | `npm test` | `src/test/suite/` の統合テスト。テスト用の VS Code を起動し、`test-fixtures/workspace` を開いて拡張側の処理を呼ぶ | する |
 
 型検査は `npx tsc -p . --noEmit`、lint は `npm run lint`。
+
+統合テストでは、`MagicSearchController.runWithProgress`(既定は `vscode.window.withProgress`)を差し替えて、
+通知の「キャンセル」や、検索が返ってから結果を書くまでの間の取り消しを再現する(`leftovers.test.ts`)。
 
 `npm test` には、環境変数で動く条件付きのテストが 2 つある(普段は飛ばす)。
 
