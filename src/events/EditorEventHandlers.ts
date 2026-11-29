@@ -14,7 +14,9 @@ export class EditorEventHandlers {
    */
   static createActiveEditorChangeHandler() {
     return async (editor: vscode.TextEditor | undefined) => {
-      if (!editor) return;
+      if (!editor) {
+        return;
+      }
 
       try {
         const fileName = editor.document.fileName;
@@ -125,12 +127,10 @@ export class EditorEventHandlers {
     const allStates = MagicSearchController.getAllSectionStates();
 
     for (const [sectionId, state] of allStates) {
-      if (state.isSearching) {
-        continue;
-      }
+      // 検索の途中のセクションは、reSearchInFile が文書を預かり、検索が終わってから検索し直す
 
-      // 検索パラメータがない場合はスキップ（初回検索前）
-      if (!state.searchParams) {
+      // 検索パラメータがない場合はスキップ（初回検索前）。最初の検索の途中は預けるので通す
+      if (!state.searchParams && !state.isSearching) {
         continue;
       }
 

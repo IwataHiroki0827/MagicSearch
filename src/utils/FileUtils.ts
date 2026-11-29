@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { CONFIG } from '../constants/Config';
-import { filterByPatterns } from '../core/pathFilter';
+import { filterByPatterns, isUnderExcludedDir } from '../core/pathFilter';
+import { classifyBytes, toTextDecoderLabel } from '../core/encoding';
 
 
 export function isBinaryFile(uri: vscode.Uri): boolean {
@@ -18,17 +20,30 @@ export function findOpenDocument(uri: vscode.Uri): vscode.TextDocument | undefin
   return vscode.workspace.textDocuments.find(d => d.uri.toString() === key);
 }
 
-const utf8 = new TextDecoder('utf-8', { fatal: true });
+const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
 
 export type ReadResult =
   | { kind: 'text'; text: string }
   /** 大きすぎる・バイナリ: 検索しない */
   | { kind: 'skip' }
-  /** UTF-8 として読めない(Shift_JIS など): VS Code に文字コードを解釈させて読む */
-  | { kind: 'notUtf8' };
+  /**
+   * 拡張の中では文字コードを決められない(files.autoGuessEncoding が有効・TextDecoder で読めない符号化):
+   * VS Code に TextDocument として開かせて読む
+   */
+  | { kind: 'needsVscode' };
+
+function decode(bytes: Uint8Array, label: string): string | undefined {
+  try {
+    return new TextDecoder(label).decode(bytes);
+  } catch {
+    // TextDecoder が知らない名前(RangeError)
+    return undefined;
+  }
+}
 
 /**
- * ファイルを UTF-8 の文字列として読む(TextDocument を作らない)。
+ * ファイルを文字列として読む(TextDocument を作らない)。
+ * VS Code が開いたときと同じ文字列になるよう、BOM・UTF-16・files.encoding を見る
  */
 export async function readTextFile(uri: vscode.Uri): Promise<ReadResult> {
   // 大きなファイルは中身を読む前に外す
@@ -37,27 +52,42 @@ export async function readTextFile(uri: vscode.Uri): Promise<ReadResult> {
     return { kind: 'skip' };
   }
   const bytes = await vscode.workspace.fs.readFile(uri);
-  // 先頭 8KB に NUL があればバイナリとみなす(git や grep と同じ考え方)
-  if (bytes.subarray(0, 8192).includes(0)) {
+  const kind = classifyBytes(bytes);
+  if (kind.kind === 'binary') {
     return { kind: 'skip' };
   }
+  if (kind.kind === 'encoding') {
+    // TextDecoder は BOM を取り除く(VS Code の文書にも BOM は入らない)
+    const text = decode(bytes, kind.label);
+    return text === undefined ? { kind: 'skip' } : { kind: 'text', text };
+  }
   try {
-    return { kind: 'text', text: utf8.decode(bytes) };
+    return { kind: 'text', text: strictUtf8.decode(bytes) };
   } catch {
-    return { kind: 'notUtf8' };
+    // UTF-8 ではない。VS Code と同じく、推定が無効なら files.encoding で読む(utf8 なら読めない文字を置き換えて読む)
+    const files = vscode.workspace.getConfiguration('files', uri);
+    if (files.get<boolean>('autoGuessEncoding')) {
+      return { kind: 'needsVscode' };
+    }
+    const label = toTextDecoderLabel(files.get<string>('encoding') ?? 'utf8');
+    const text = label ? decode(bytes, label) : undefined;
+    return text === undefined ? { kind: 'needsVscode' } : { kind: 'text', text };
   }
 }
 
-const DEFAULT_EXCLUDED_DIRS = new Set(['node_modules', 'build', 'dist', 'out', 'coverage', '.git', '.vscode', 'temp', 'tmp']);
-
 /**
- * プロジェクト全体の検索で既定で外すフォルダ(CONFIG.SEARCH.DEFAULT_EXCLUDE_PATTERN と同じ)の下にあるか。
- * リアルタイム検索で、最初の検索と同じ対象に絞るために使う
+ * プロジェクト全体の検索の対象に入るか。ワークスペースのフォルダの中にあり、
+ * 既定で外すフォルダ(CONFIG.SEARCH.DEFAULT_EXCLUDED_DIRS)の下にないもの。
+ * 最初の検索(getSearchTargetFiles)とリアルタイム検索で、同じ対象に絞るために使う
  */
-export function isDefaultExcluded(fsPath: string): boolean {
-  const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(fsPath))?.uri.fsPath;
-  const rel = root && fsPath.startsWith(root) ? fsPath.slice(root.length) : fsPath;
-  return rel.split(/[\\/]/).some(seg => DEFAULT_EXCLUDED_DIRS.has(seg));
+export function isProjectSearchTarget(uri: vscode.Uri): boolean {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  if (!folder) {
+    // findFiles はワークスペースの外のファイルを返さない
+    return false;
+  }
+  const rel = path.relative(folder.uri.fsPath, uri.fsPath);
+  return !isUnderExcludedDir(rel, CONFIG.SEARCH.DEFAULT_EXCLUDED_DIRS);
 }
 
 export function applyUserFilters(
@@ -110,7 +140,8 @@ export async function getSearchTargetFiles(
       CONFIG.PERFORMANCE.MAX_FILES
     );
 
-    uris = uris.filter(uri => !isBinaryFile(uri));
+    // findFiles の glob は大文字小文字を区別することがあるので、リアルタイム検索と同じ判定でも外す
+    uris = uris.filter(uri => !isBinaryFile(uri) && isProjectSearchTarget(uri));
     uris = applyUserFilters(uris, includePattern, excludePattern);
   }
 

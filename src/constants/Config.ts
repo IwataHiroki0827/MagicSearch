@@ -3,6 +3,10 @@
  * 設定値の一元管理
  */
 
+const DEFAULT_EXCLUDED_DIRS: readonly string[] = [
+  'node_modules', 'build', 'dist', 'out', 'coverage', '.git', '.vscode', 'temp', 'tmp'
+];
+
 export const CONFIG = {
   // 検索パフォーマンス設定
   PERFORMANCE: {
@@ -12,6 +16,11 @@ export const CONFIG = {
     DEBOUNCE_DELAY: 300,
     MAX_VISIBLE_RESULTS: 1000,
     MAX_FILE_SIZE_MB: 10,
+    /**
+     * 文字コードを VS Code に判定させる(TextDocument として開く)ファイルの、1 回の検索での上限。
+     * files.autoGuessEncoding が有効なときの UTF-8 でないファイルなど。超えた分は検索せずに知らせる
+     */
+    MAX_OPENED_NON_UTF8_FILES: 200,
   },
 
   // UI設定
@@ -24,7 +33,12 @@ export const CONFIG = {
 
   // 検索設定
   SEARCH: {
-    DEFAULT_EXCLUDE_PATTERN: '**/{node_modules,*.vsix,*.zip,*.exe,*.dll,*.png,*.jpg,*.jpeg,*.gif,*.bmp,*.ico,*.tiff,*.svg,*.pdf,build,dist,out,coverage,.git,.vscode,temp,tmp}/**',
+    /**
+     * プロジェクト全体の検索で外すフォルダ。名前は大文字小文字を区別しない(`Build`・`TEMP` も外す)。
+     * findFiles の除外とリアルタイム検索の対象の判定(FileUtils.isProjectSearchTarget)の両方がこれを使う
+     */
+    DEFAULT_EXCLUDED_DIRS: DEFAULT_EXCLUDED_DIRS,
+    DEFAULT_EXCLUDE_PATTERN: `**/{${DEFAULT_EXCLUDED_DIRS.join(',')}}/**`,
     BINARY_EXTENSIONS: [
       '.vsix', '.zip', '.exe', '.dll', '.png', '.jpg', '.jpeg', 
       '.gif', '.bmp', '.ico', '.tiff', '.svg', '.pdf', '.bin', 
