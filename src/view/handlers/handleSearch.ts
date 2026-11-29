@@ -2,7 +2,8 @@ import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import { isSupportedScheme, isBinaryFile } from '../../utils/FileUtils';
 import { buildSearchRegex } from '../../core/regex';
-import type { SearchMessage, ShowResultsMessage, WebviewMessage } from '../../types';
+import { getLineTexts } from '../../utils/SearchUtils';
+import type { SearchMessage, ShowResultsMessage, WebviewMessage, SectionState, SearchMatch } from '../../types';
 
 export async function handleSearch(view: vscode.WebviewView, msg: SearchMessage | WebviewMessage): Promise<void> {
   if (!isSearchMessage(msg)) {
@@ -169,31 +170,10 @@ async function handleSearchCompletion(view: vscode.WebviewView, msg: SearchMessa
   view.webview.postMessage(resultMessage);
 }
 
-async function convertSearchResults(state: any): Promise<{ matches: any[]; lines: string[] }> {
+async function convertSearchResults(state: SectionState): Promise<{ matches: SearchMatch[]; lines: string[] }> {
   const matches = state.matchPositions || [];
-  const lines: string[] = [];
-
-  for (const match of matches) {
-    if (!match?.fileName || !match.range) {
-      lines.push('');
-      continue;
-    }
-
-    // lineTextは削除されたため、必要時に動的に取得
-    try {
-      const doc = await vscode.workspace.openTextDocument(match.fileName);
-      const lineNum = match.range.start.line;
-      if (lineNum >= 0 && lineNum < doc.lineCount) {
-        lines.push(doc.lineAt(lineNum).text);
-      } else {
-        lines.push('');
-      }
-    } catch {
-      lines.push('');
-    }
-  }
-
-  return { matches, lines };
+  // 一致が行の文字列を持っているので、ファイルを開き直さない
+  return { matches, lines: await getLineTexts(matches) };
 }
 
 function applyOtherSectionHighlights(currentSectionId: string): void {

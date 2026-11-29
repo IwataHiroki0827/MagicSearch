@@ -368,6 +368,7 @@ function updateResultView(sectionId) {
       fileGroups[fileName].forEach(m => {
         const div = document.createElement('div');
         div.className = 'result-item' + (m.matchIndex === currentIndex ? ' active' : '');
+        div.dataset.index = String(m.matchIndex);
         div.style.marginLeft = '1em';
         div.style.whiteSpace = 'nowrap';
         div.style.overflow = 'hidden';
@@ -396,6 +397,35 @@ function updateResultView(sectionId) {
     resultList.style.display = 'none';
     resultList.innerHTML = '';
   }
+}
+
+/**
+ * 「今の位置」だけが変わったときの軽い更新(↑↓・結果のクリック)。
+ * 結果一覧を作り直さず、件数の表示と、今の行の印だけを付け替える
+ */
+function updateCurrentIndexView(sectionId) {
+  const section = document.querySelector(`.section-frame[data-section-id="${sectionId}"]`);
+  const state = window.StateManager.getSectionState(sectionId);
+  if (!section || !state) return;
+  const { matches, currentIndex, lines, resultOpen } = state;
+  if (matches.length === 0) return;
+
+  section.querySelector('[data-role="resultStatus"]').textContent = `${currentIndex + 1}件目/${matches.length}件`;
+  const focusLineElem = section.querySelector('[data-role="focusLine"]');
+  focusLineElem.innerHTML = resultOpen || lines[currentIndex] === undefined
+    ? ''
+    : formatLineText(lines[currentIndex], matches[currentIndex].line + 1);
+
+  if (!resultOpen) return;
+  const list = section.querySelector('[data-role="resultList"]');
+  const next = list.querySelector(`.result-item[data-index="${currentIndex}"]`);
+  if (!next) {
+    // 一覧がまだ無い・古いときは作り直す
+    updateResultView(sectionId);
+    return;
+  }
+  list.querySelectorAll('.result-item.active').forEach(el => el.classList.remove('active'));
+  next.classList.add('active');
 }
 
 /**
@@ -435,6 +465,7 @@ window.SearchHandlers = {
   searchWithFilterFlag,
   jumpTo,
   updateResultView,
+  updateCurrentIndexView,
   replaceOne,
   replaceAll,
   formatFilePath,

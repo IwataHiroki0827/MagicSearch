@@ -26,7 +26,7 @@ A powerful search extension that enables multiple simultaneous searches with col
 ### 🔄 Replace Features
 - **Single replace**: Replace current focused occurrence
 - **Replace all**: Batch replace all matches
-- **Cross-file**: Bulk replacement across multiple files
+- **Cross-file**: Bulk replacement across multiple files as one edit (one Ctrl+Z undoes it). Files are not opened in tabs; changed files stay unsaved until you save them (e.g. **File > Save All**)
 
 ## 🚀 How to Use
 
@@ -132,7 +132,9 @@ Open keyboard shortcuts settings with `Ctrl+K Ctrl+S` and search for "Start Magi
 ### Real-time Search Optimization
 - **Debounce**: Wait 500ms after file edit before re-searching
 - **Differential updates**: Update the result list only when matches change (count or position)
-- **Document cache**: Avoid duplicate file reads
+- **No document loading**: Project search reads files that are not open directly, without loading them as editor documents (open files are searched including unsaved edits)
+- **Light navigation**: ↑↓ and clicking a result only move the current mark; the result list is not rebuilt
+- **Quiet progress**: Only project-wide searches show a notification; tab and range searches show progress in the status bar
 - **Batch processing**: Efficiently process multiple files in parallel
 
 ### Large Projects

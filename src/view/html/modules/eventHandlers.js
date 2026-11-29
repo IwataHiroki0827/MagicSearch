@@ -535,8 +535,8 @@ function bindSectionEvents(section) {
       const newIndex = (state.currentIndex + 1) % state.matches.length;
       state.currentIndex = newIndex;
 
-      // 結果表示を更新
-      window.SearchHandlers.updateResultView(sectionId);
+      // 件数と今の行の印だけを更新する(一覧は作り直さない)
+      window.SearchHandlers.updateCurrentIndexView(sectionId);
 
       // ジャンプと強調表示を実行
       window.SearchHandlers.jumpTo(newIndex, sectionId);
@@ -569,8 +569,8 @@ function bindSectionEvents(section) {
       const newIndex = (state.currentIndex - 1 + state.matches.length) % state.matches.length;
       state.currentIndex = newIndex;
 
-      // 結果表示を更新
-      window.SearchHandlers.updateResultView(sectionId);
+      // 件数と今の行の印だけを更新する(一覧は作り直さない)
+      window.SearchHandlers.updateCurrentIndexView(sectionId);
 
       // ジャンプと強調表示を実行
       window.SearchHandlers.jumpTo(newIndex, sectionId);

@@ -5,3 +5,4 @@ node_modules
 *.vsix
 test-fixtures/workspace/tmp-gen/
 .playwright-mcp/
+test-fixtures/workspace/perf-gen/

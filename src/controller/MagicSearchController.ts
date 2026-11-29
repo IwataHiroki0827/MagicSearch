@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
 import { CONFIG } from '../constants/Config';
-import { getSearchTargetFiles, isSupportedScheme, isBinaryFile } from '../utils/FileUtils';
+import { getSearchTargetFiles, isSupportedScheme, isBinaryFile, findOpenDocument, readTextFile } from '../utils/FileUtils';
 import {
   createSearchRegex,
   searchInText,
+  searchInRawText,
   sortSearchMatches,
   findOptimalIndex,
   formatSearchError,
@@ -112,7 +113,10 @@ export class MagicSearchController {
 
     try {
       const matches = await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification,
+        // 時間のかかるプロジェクト全体の検索だけ通知を出す。タブ・範囲の検索はステータスバーに出す
+        location: options.tabsOnlyMode || options.rangeMode
+          ? vscode.ProgressLocation.Window
+          : vscode.ProgressLocation.Notification,
         title: `MagicSearch: "${options.query}" を検索中...`,
         cancellable: true
       }, async (progress, token) => {
@@ -238,16 +242,24 @@ export class MagicSearchController {
         return [];
       }
 
-      const doc = await vscode.workspace.openTextDocument(uri);
-      let text = doc.getText();
-      let baseOffset = 0;
-
-      if (options.rangeMode && searchText && options.baseOffset !== undefined && options.baseOffset >= 0 && doc === originalDocument) {
-        text = searchText;
-        baseOffset = options.baseOffset;
+      // 開いている文書は、未保存の編集を含めてその中身を検索する
+      const doc = findOpenDocument(uri);
+      if (doc) {
+        let text = doc.getText();
+        let baseOffset = 0;
+        if (options.rangeMode && searchText && options.baseOffset !== undefined && options.baseOffset >= 0 && doc === originalDocument) {
+          text = searchText;
+          baseOffset = options.baseOffset;
+        }
+        return searchInText(text, regex, doc, baseOffset);
       }
 
-      return searchInText(text, regex, doc, baseOffset);
+      // 開いていないファイルは TextDocument を作らずに読む
+      if (uri.scheme !== 'file') {
+        return [];
+      }
+      const text = await readTextFile(uri);
+      return text === undefined ? [] : searchInRawText(text, regex, uri.fsPath);
     } catch (error) {
       console.warn('Error processing file:', uri.toString(), error);
       return [];
@@ -414,14 +426,20 @@ export class MagicSearchController {
   }
 
   public static async jumpTo(sectionId: string, index: number, color: string): Promise<void> {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor) return;
-
     const state = this.getSectionState(sectionId);
-    if (!state || !state.matchPositions[index]) return;
+    if (!state || !state.matchPositions[index]) {
+      return;
+    }
 
     state.currentIndex = index;
-    await this.selectAndDecorate(editor, color, state);
+    // 一致のファイルが開いていなければ selectAndDecorate が開く
+    await this.selectAndDecorate(vscode.window.activeTextEditor, color, state);
+
+    // 新しく開いたエディタに、ほかのセクションのハイライトも描く
+    const active = vscode.window.activeTextEditor;
+    if (active) {
+      this.applyExistingHighlights(active);
+    }
   }
 
   public static clearHighlight(sectionId: string, deleteState: boolean = true): void {
