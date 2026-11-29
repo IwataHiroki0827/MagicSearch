@@ -3,8 +3,8 @@
  *
  * 書き方(README の「File Filtering」):
  * - カンマ区切りで複数書ける(例: `*.ts,*.js`)
- * - `*` を含む語はワイルドカード。ファイル名かフルパスの全体に当てる
- * - `*` を含まない語は、ファイル名かフルパスに含まれていれば一致(大文字小文字は区別しない)
+ * - `*`(任意の文字列)か `?`(任意の 1 文字)を含む語はワイルドカード。ファイル名かフルパスの全体に当てる
+ * - それ以外の語は、ファイル名かフルパスに含まれていれば一致(大文字小文字は区別しない)
  */
 
 export type PathMatcher = (fullPath: string) => boolean;
@@ -17,8 +17,12 @@ export function parsePatternList(text?: string): string[] {
 }
 
 function compileOne(pattern: string): PathMatcher {
-  if (pattern.includes('*')) {
-    const source = pattern.replace(/\*/g, '.*').replace(/\?/g, '.');
+  if (pattern.includes('*') || pattern.includes('?')) {
+    // * と ? 以外の記号は文字として扱う(`*.ts` の . は任意の 1 文字ではない)
+    const source = pattern
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*')
+      .replace(/\?/g, '.');
     const re = new RegExp(`^${source}$`, 'i');
     return (fullPath) => re.test(baseName(fullPath)) || re.test(fullPath);
   }

@@ -22,6 +22,27 @@ export function applyUserFilters(
   return filtered;
 }
 
+/**
+ * タブで開いているテキストファイル(裏に隠れているタブを含む)と、見えているエディタの文書。
+ * 「📄 タブのみ」の検索対象。
+ */
+export function getOpenTabUris(): vscode.Uri[] {
+  const unique = new Map<string, vscode.Uri>();
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      if (tab.input instanceof vscode.TabInputText) {
+        unique.set(tab.input.uri.toString(), tab.input.uri);
+      }
+    }
+  }
+  for (const editor of vscode.window.visibleTextEditors) {
+    if (isSupportedScheme(editor.document.uri)) {
+      unique.set(editor.document.uri.toString(), editor.document.uri);
+    }
+  }
+  return [...unique.values()];
+}
+
 export async function getSearchTargetFiles(
   rangeMode?: boolean,
   tabsOnlyMode?: boolean,
@@ -33,10 +54,7 @@ export async function getSearchTargetFiles(
   if (rangeMode && vscode.window.activeTextEditor) {
     uris = [vscode.window.activeTextEditor.document.uri];
   } else if (tabsOnlyMode) {
-    uris = vscode.window.visibleTextEditors.map(editor => editor.document.uri);
-    const uniqueUris = new Map();
-    uris.forEach(uri => uniqueUris.set(uri.toString(), uri));
-    uris = Array.from(uniqueUris.values());
+    uris = getOpenTabUris();
   } else {
     uris = await vscode.workspace.findFiles(
       '**/*', 

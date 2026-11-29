@@ -33,6 +33,16 @@ function setupMessageHandlers() {
       state.lines = msg.lines;
       window.SearchHandlers.updateResultView(msg.sectionId);
 
+      // 検索できなかった理由(壊れた正規表現など)を件数の欄に出す
+      if (msg.error) {
+        const section = document.querySelector(`.section-frame[data-section-id="${msg.sectionId}"]`);
+        const statusElem = section && section.querySelector('[data-role="resultStatus"]');
+        if (statusElem) {
+          statusElem.textContent = `⚠ ${msg.error}`;
+          statusElem.title = msg.error;
+        }
+      }
+
       // ★ 検索結果をキャッシュに保存（ハッシュが提供されている場合）
       if (msg.searchHash) {
         window.SearchCache.updateSearchCache(msg.sectionId, msg.searchHash, msg.matches, msg.lines);

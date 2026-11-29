@@ -56,12 +56,12 @@ A powerful search extension that enables multiple simultaneous searches with col
 
 | Button | Feature | Description |
 |--------|---------|-------------|
-| **Aa** | Case Sensitive | Match case exactly |
-| **[ab]** | Whole Word | Match whole words only |
+| **Aa** | Case Sensitive | Match case exactly (also in regex mode) |
+| **[ab]** | Whole Word | Match whole words only (works with Japanese and symbols such as `$var`, also in regex mode) |
 | **.*** | Regular Expression | Use regex patterns |
 | **▼** | Replace | Enable replace mode |
 | **三** | Range Search | Search within selection |
-| **📄** | Tabs Only | Search only in opened tabs (faster) |
+| **📄** | Tabs Only | Search all files opened in tabs, including tabs hidden behind others (faster) |
 | **🌐** | Project Mode | Search entire project |
 
 ## 📁 File Filtering
@@ -69,6 +69,9 @@ A powerful search extension that enables multiple simultaneous searches with col
 ### Include/Exclude Patterns
 - **Include**: `*.ts,*.js` - Search specific files only
 - **Exclude**: `node_modules,dist` - Exclude specific files/folders
+- `*` matches any characters and `?` matches one character. Other words match if the file name or path contains them
+- An invalid regular expression is reported in the result header, and the previous results are cleared
+- Searching tabs or the whole project works even when the focus is on a panel (e.g. Output); only range search needs a text editor
 - Press **Enter** to apply filters
 
 ### Recommended Patterns

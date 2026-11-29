@@ -191,6 +191,10 @@ function toColorInputValue(vscodeColor, fallback = '#ffff00') {
   // rgba(255, 255, 0, 0.5) → #ffff00
   if (!vscodeColor) return fallback;
   vscodeColor = vscodeColor.trim();
+  // 透明な色(ハイコントラストテーマの検索色など)は、ハイライトが見えなくなるので使わない
+  if (/^#[0-9a-fA-F]{6}00$/.test(vscodeColor) || /^rgba\([^)]*,\s*0(\.0+)?\s*\)$/.test(vscodeColor) || vscodeColor === 'transparent') {
+    return fallback;
+  }
   if (vscodeColor.startsWith('rgba')) {
     const m = vscodeColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
     if (m) {
