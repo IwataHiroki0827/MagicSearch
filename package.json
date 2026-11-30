@@ -1,5 +1,5 @@
 {
-  "name": "magicsearch",
+  "name": "laxshmate-magicsearch",
   "displayName": "MagicSearch",
   "description": "Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
   "version": "1.0.0",
