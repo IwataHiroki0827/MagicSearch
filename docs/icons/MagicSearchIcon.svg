@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Marketplace icon source (media/MagicSearchIcon.png is rendered from this at 256px) -->
+  <rect width="128" height="128" rx="28" fill="#1B1F3B"/>
+  <rect x="24" y="31" width="80" height="6" rx="3" fill="#5A6190"/>
+  <rect x="24" y="51" width="80" height="6" rx="3" fill="#5A6190"/>
+  <rect x="24" y="71" width="80" height="6" rx="3" fill="#5A6190"/>
+  <rect x="24" y="91" width="80" height="6" rx="3" fill="#5A6190"/>
+  <rect x="46" y="26" width="30" height="16" rx="4" fill="#FFD43B"/>
+  <rect x="24" y="46" width="28" height="16" rx="4" fill="#FF5C8A"/>
+  <rect x="62" y="66" width="34" height="16" rx="4" fill="#3DD9EB"/>
+  <rect x="34" y="86" width="26" height="16" rx="4" fill="#7BE07B"/>
+</svg>
