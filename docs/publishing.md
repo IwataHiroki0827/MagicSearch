@@ -12,9 +12,9 @@ laxshmate の名前で VS Code Marketplace に公開するための手順書。2
 |---|---|
 | リポジトリ | [laxshmate/MagicSearch](https://github.com/laxshmate/MagicSearch)(public) |
 | 拡張の ID | `laxshmate.magicsearch`(`package.json` の `publisher` が `laxshmate`) |
-| 公開する版 | 1.3.0(`magicsearch-1.3.0.vsix`) |
+| 公開する版 | 1.0.0(`magicsearch-1.0.0.vsix`)。別の拡張なので、版は 1.0.0 から始める |
 | Marketplace の公開者 `laxshmate` | 作成済み(2026-11-30)。拡張はまだ上げていない |
-| 旧版 | `Roki.magicsearch`(1.2.0 まで公開済み、29 インストール)。別の拡張として残っている |
+| 旧版 | `Roki.magicsearch`(1.2.1 まで公開済み、30 インストール)。別の拡張として残っている。表示名を `OldSearchTool` にした 1.2.2 を用意した(6 章) |
 
 公開者が変わると Marketplace では**別の拡張**になる。旧版を入れている人には、新しい版が自動では届かない(6 章)。
 
@@ -96,7 +96,7 @@ Marketplace の公開者は Microsoft アカウントで管理する(Azure・Azu
 リポジトリの `.github/workflows/publish.yml` が公開する。
 
 1. `package.json` の `version` と `CHANGELOG.md` を新しい版にして、main にマージする
-2. GitHub の **Actions → Publish to Marketplace → Run workflow** を押す(または `v1.2.2` のようなタグを push する)
+2. GitHub の **Actions → Publish to Marketplace → Run workflow** を押す(または `v1.0.1` のようなタグを push する)
 3. 版の番号とタグが合わないときは、ワークフローが公開の前に止まる
 4. 3 の 4 と同じく、`npx @vscode/vsce show laxshmate.magicsearch` で確かめる
 
@@ -134,7 +134,7 @@ Marketplace の公開者は Microsoft アカウントで管理する(Azure・Azu
 
 - VS Code は非推奨の拡張に警告の印を出し、移行先があれば **Migrate** ボタンを出す(Marketplace のページには、まだ出ない)
 - 頼み方: 公式の [Deprecated extensions のスレッド](https://github.com/microsoft/vscode-discussions/discussions/1) にコメントする(旧版の ID と移行先の ID。書き方はスレッドの先頭の説明に従う)
-- 旧版の README の冒頭にも「新しい拡張はこちら」と書いた版を、旧公開者 `Roki` で 1 回だけ公開すると、Marketplace で見た人にも伝わる(旧公開者のトークンかアップロードが要る)
+- 旧版の 1.2.2 を用意した(枝 `chore/roki-oldsearchtool`)。表示名を `OldSearchTool` にして「MagicSearch」の表示名を空け、README の冒頭に移行先を書いた。新しい版を上げる前に、旧公開者 `Roki` の管理画面の **Update** でこの VSIX を上げる(新しい版の表示名が旧版と同じだと、重複として断られるため)
 - 旧版を取り下げる(unpublish)と、すでに入れている人には残るが、新しく入れられなくなる。削除(remove)は名前が永久に使えなくなるので、しない
 
 ## 7. 確認済みの公開者(青い印)
