@@ -1,0 +1,37 @@
+# Marketplace への公開(Trusted Publishing)。手順は docs/publishing.md の 4 章
+# Marketplace の公開者 laxshmate に、このワークフロー(publish.yml)を Trusted Publishing のポリシーとして登録してから使う
+name: Publish to Marketplace
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # タグで動いたときは、タグの版と package.json の版が同じか確かめる(違う版を公開しない)
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          pkg="v$(node -p "require('./package.json').version")"
+          if [ "$pkg" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version $pkg"
+            exit 1
+          fi
+      - run: npm run test:unit
+      - run: npx @vscode/vsce publish --oidc
