@@ -8,12 +8,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/IwataHiroki0827/MagicSearch.git"
+    "url": "https://github.com/laxshmate/MagicSearch.git"
   },
   "bugs": {
-    "url": "https://github.com/IwataHiroki0827/MagicSearch/issues"
+    "url": "https://github.com/laxshmate/MagicSearch/issues"
   },
-  "homepage": "https://github.com/IwataHiroki0827/MagicSearch#readme",
+  "homepage": "https://github.com/laxshmate/MagicSearch#readme",
   "keywords": [
     "search",
     "multi search",
