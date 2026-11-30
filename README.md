@@ -128,7 +128,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Feedback
 
-Report bugs and ideas on [GitHub Issues](https://github.com/IwataHiroki0827/MagicSearch/issues).
+Report bugs and ideas on [GitHub Issues](https://github.com/laxshmate/MagicSearch/issues).
 
 ## License
 
