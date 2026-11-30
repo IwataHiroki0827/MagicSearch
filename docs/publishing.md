@@ -12,8 +12,8 @@ laxshmate の名前で VS Code Marketplace に公開するための手順書。2
 |---|---|
 | リポジトリ | [laxshmate/MagicSearch](https://github.com/laxshmate/MagicSearch)(public) |
 | 拡張の ID | `laxshmate.magicsearch`(`package.json` の `publisher` が `laxshmate`) |
-| 公開する版 | 1.2.1(`magicsearch-1.2.1.vsix`) |
-| Marketplace の公開者 `laxshmate` | **まだ作っていない** |
+| 公開する版 | 1.3.0(`magicsearch-1.3.0.vsix`) |
+| Marketplace の公開者 `laxshmate` | 作成済み(2026-11-30)。拡張はまだ上げていない |
 | 旧版 | `Roki.magicsearch`(1.2.0 まで公開済み、29 インストール)。別の拡張として残っている |
 
 公開者が変わると Marketplace では**別の拡張**になる。旧版を入れている人には、新しい版が自動では届かない(6 章)。

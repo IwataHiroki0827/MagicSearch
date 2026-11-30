@@ -2,7 +2,7 @@
   "name": "magicsearch",
   "displayName": "MagicSearch",
   "description": "Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "icon": "media/MagicSearchIcon.png",
   "publisher": "laxshmate",
   "author": "laxshmate",
