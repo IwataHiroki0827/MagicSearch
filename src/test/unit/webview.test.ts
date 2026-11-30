@@ -248,6 +248,26 @@ suite('Webview: セクション', () => {
     assert.ok(sb.posted.some(m => m.command === 'search' && m.text === 'hello' && m.sectionId === 'section-2'));
   });
 
+  test('一致が上限で切られたときは、件数に「(上限)」を付けて理由をツールチップに出す', () => {
+    sb = loadSidebar();
+    sb.receive({
+      command: 'showResults', sectionId: 'section-1', currentIndex: 0, truncated: true, limit: 2,
+      matches: [0, 1].map(i => ({ fileName: 'C:/w/a.ts', line: i, start: 0, end: 3 })),
+      lines: ['foo 0', 'foo 1'],
+    });
+    const status = sb.q(sb.sections()[0], 'resultStatus');
+    assert.strictEqual(status.textContent, '1件目/2件(上限)');
+    assert.match(status.title, /2 件で検索を止めました/);
+    sb.receive({ command: 'setCurrentIndex', sectionId: 'section-1', currentIndex: 1 });
+    assert.strictEqual(status.textContent, '2件目/2件(上限)');
+    sb.receive({
+      command: 'showResults', sectionId: 'section-1', currentIndex: 0, truncated: false, limit: 2,
+      matches: [{ fileName: 'C:/w/a.ts', line: 0, start: 0, end: 3 }], lines: ['foo 0'],
+    });
+    assert.strictEqual(status.textContent, '1件目/1件');
+    assert.strictEqual(status.getAttribute('title'), null);
+  });
+
   test('P2: 「今の位置」だけが変わったときは、結果一覧を作り直さず印を付け替える', () => {
     sb = loadSidebar();
     sb.receive({

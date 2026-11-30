@@ -34,7 +34,7 @@ main(3eb138a)のコードを全部読み、Webview をブラウザで再現(`scr
 | P2 | 高 | ↑↓ や結果のクリックのたびに、全結果を送り直し(一致ごとに `openTextDocument`)、Webview が結果一覧を 2 回作り直す | `handleJumpTo.sendUpdatedResults`、`updateResultView` |
 | P3 | 中 | 検索結果の行の文字列を、一致ごとに `openTextDocument` で取り直す | `handleSearch.convertSearchResults` |
 | P4 | 低 | 検索のたびに通知(右下のトースト)が出る | `withProgress({ location: Notification })` |
-| P5 | 低 | 結果一覧の件数に上限が無い(`MAX_VISIBLE_RESULTS` は定義だけ) | `Config.ts` |
+| P5 | 低 → 高(訂正) | 結果一覧の件数に上限が無い(`MAX_VISIBLE_RESULTS` は定義だけ)。2026-11-30 に「大きなフォルダで 🌐 にするとフリーズ」と報告があり、40 万件で画面へ 84MB を送っていたと分かったので、重大度を上げて直した(上限 2 万件、`docs/architecture.md` の「一致の上限」) | `Config.ts` |
 
 ## 3. UI
 

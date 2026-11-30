@@ -193,10 +193,7 @@ function updateResultView(sectionId) {
   const lines = state.lines;
   const resultOpen = state.resultOpen;
 
-  statusElem.textContent = (matches.length === 0)
-    ? '0件/0件'
-    : `${currentIndex + 1}件目/${matches.length}件`;
-  statusElem.removeAttribute('title');
+  setStatusText(statusElem, state);
 
   // 一覧を閉じているときは、見出しに今の行を出す
   const focusLine = (matches.length === 0 || lines.length === 0 || lines[currentIndex] === undefined)
@@ -210,6 +207,8 @@ function updateResultView(sectionId) {
   if (!resultOpen) {
     resultList.style.display = 'none';
     resultList.innerHTML = '';
+    state.resultItems = null;
+    state.activeItem = null;
     return;
   }
 
@@ -217,6 +216,9 @@ function updateResultView(sectionId) {
   const currentScrollTop = resultList.scrollTop || state.resultScrollTop || 0;
   resultList.style.display = 'block';
   resultList.innerHTML = '';
+  // 一致の番号 → 一覧の要素。「今の位置」の付け替え(updateCurrentIndexView)で探さずに引く
+  state.resultItems = new Array(matches.length);
+  state.activeItem = null;
 
   // ファイルごとにグループ化
   const fileGroups = {};
@@ -272,6 +274,8 @@ function updateResultView(sectionId) {
       div.onclick = jump;
       onActivateKey(div, jump);
       fileBlock.appendChild(div);
+      state.resultItems[m.matchIndex] = div;
+      if (m.matchIndex === currentIndex) state.activeItem = div;
     });
 
     resultList.appendChild(fileBlock);
@@ -295,22 +299,44 @@ function updateCurrentIndexView(sectionId) {
   const { matches, currentIndex, lines, resultOpen } = state;
   if (matches.length === 0) return;
 
-  section.querySelector('[data-role="resultStatus"]').textContent = `${currentIndex + 1}件目/${matches.length}件`;
+  setStatusText(section.querySelector('[data-role="resultStatus"]'), state);
   const focusLineElem = section.querySelector('[data-role="focusLine"]');
   focusLineElem.innerHTML = resultOpen || lines[currentIndex] === undefined
     ? ''
     : formatLineText(lines[currentIndex], matches[currentIndex].line + 1);
 
   if (!resultOpen) return;
-  const list = section.querySelector('[data-role="resultList"]');
-  const next = list.querySelector(`.result-item[data-index="${currentIndex}"]`);
-  if (!next) {
+  // 一覧を作ったときの要素の表を使う(セレクタで探すと、件数に比例して ↑↓ が遅くなる。2 万件で 0.3 秒)
+  const items = state.resultItems;
+  const next = items && items[currentIndex];
+  if (!next || !next.isConnected) {
     // 一覧がまだ無い・古いときは作り直す
     updateResultView(sectionId);
     return;
   }
-  list.querySelectorAll('.result-item.active').forEach(el => el.classList.remove('active'));
+  if (state.activeItem && state.activeItem !== next) {
+    state.activeItem.classList.remove('active');
+  }
   next.classList.add('active');
+  state.activeItem = next;
+}
+
+/**
+ * 件数の表示。上限で切ったときは「(上限)」を付け、理由をツールチップに出す
+ */
+function setStatusText(statusElem, state) {
+  const { matches, currentIndex } = state;
+  if (matches.length === 0) {
+    statusElem.textContent = '0件/0件';
+    statusElem.removeAttribute('title');
+    return;
+  }
+  statusElem.textContent = `${currentIndex + 1}件目/${matches.length}件${state.truncated ? '(上限)' : ''}`;
+  if (state.truncated) {
+    statusElem.title = `一致が多すぎるため、${state.limit || matches.length} 件で検索を止めました。include / exclude で対象を絞ってください`;
+  } else {
+    statusElem.removeAttribute('title');
+  }
 }
 
 /**

@@ -12,9 +12,12 @@ export const CONFIG = {
   PERFORMANCE: {
     MAX_FILES: 5000,
     BATCH_SIZE: 20,
-    VIRTUAL_SCROLL_THRESHOLD: 200,
     DEBOUNCE_DELAY: 300,
-    MAX_VISIBLE_RESULTS: 1000,
+    /**
+     * 1 つのセクションで持つ一致の上限(VS Code の検索の search.maxResults の既定と同じ)。
+     * 上限が無いと、40 万件で画面へ 84MB を送り、結果一覧に 120 万の要素を作ってサイドバーが固まった
+     */
+    MAX_RESULTS: 20000,
     MAX_FILE_SIZE_MB: 10,
     /**
      * 文字コードを VS Code に判定させる(TextDocument として開く)ファイルの、1 回の検索での上限。

@@ -48,6 +48,8 @@ function setupMessageHandlers() {
       state.matches = msg.matches;
       state.currentIndex = msg.currentIndex;
       state.lines = msg.lines;
+      state.truncated = !!msg.truncated;
+      state.limit = msg.limit;
       // 結果が届いた検索の条件。検索欄の Enter は、これと同じ条件なら次の一致へ移る
       state.lastSearchKey = state.sentSearchKey;
       window.SearchHandlers.updateResultView(msg.sectionId);
@@ -71,6 +73,8 @@ function setupMessageHandlers() {
 
     // リアルタイム更新：差分のみ更新
     if (msg.command === 'updateResults') {
+      state.truncated = !!msg.truncated;
+      state.limit = msg.limit;
       handleIncrementalUpdate(msg.sectionId, msg.matches, msg.totalMatches, msg.currentIndex, msg.lines);
     }
 

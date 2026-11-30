@@ -28,6 +28,20 @@ import type {
 /** 検索の結末。cancelled のときは、後から始まった検索が結果を送るので何もしない */
 export type SearchOutcome = 'done' | 'cancelled' | 'userCancelled' | 'error';
 
+/** 上限で切った一致と、切ったかどうか */
+interface LimitedMatches {
+  matches: SearchMatch[];
+  truncated: boolean;
+}
+
+/** 並べた一致を上限(CONFIG.PERFORMANCE.MAX_RESULTS)で切る。前から残す */
+function limitMatches(sorted: SearchMatch[]): LimitedMatches {
+  const max = CONFIG.PERFORMANCE.MAX_RESULTS;
+  return sorted.length > max
+    ? { matches: sorted.slice(0, max), truncated: true }
+    : { matches: sorted, truncated: false };
+}
+
 /** 利用者が通知の「キャンセル」で止めた */
 class UserCancellationError extends vscode.CancellationError {}
 
@@ -129,7 +143,7 @@ export class MagicSearchController {
 
     const budget: NonUtf8Budget = { opened: 0, skipped: 0 };
     try {
-      const matches = await this.runWithProgress({
+      const { matches, truncated } = await this.runWithProgress({
         // 時間のかかるプロジェクト全体の検索だけ通知を出す。タブ・範囲の検索はステータスバーに出す
         location: options.tabsOnlyMode || options.rangeMode
           ? vscode.ProgressLocation.Window
@@ -170,6 +184,7 @@ export class MagicSearchController {
         throw new vscode.CancellationError();
       }
 
+      state.truncated = truncated;
       await this.handleSearchResults(state, matches, options, editor);
 
       if (budget.skipped > 0) {
@@ -195,7 +210,7 @@ export class MagicSearchController {
     checkCancellation: CancellationCheck,
     budget: NonUtf8Budget,
     progressCallback?: ProgressCallback
-  ): Promise<SearchMatch[]> {
+  ): Promise<LimitedMatches> {
     const searchText = options.text ?? document?.getText() ?? '';
 
     const uris = await getSearchTargetFiles(
@@ -227,7 +242,7 @@ export class MagicSearchController {
       progressCallback
     );
 
-    return sortSearchMatches(allMatches);
+    return limitMatches(sortSearchMatches(allMatches));
   }
 
   private static async searchInBatches(
@@ -252,12 +267,20 @@ export class MagicSearchController {
 
       const batchResults = await Promise.all(batchPromises);
 
+      // push(...配列) は、1 ファイルに十数万件あると引数が多すぎて落ちるので、1 件ずつ足す
       for (const fileMatches of batchResults) {
-        result.push(...fileMatches);
+        for (const m of fileMatches) {
+          result.push(m);
+        }
       }
 
       processedFiles += batch.length;
       progressCallback?.(processedFiles, totalFiles);
+
+      // 上限を超えたら、残りのファイルは読まない(上限を超えたことが分かるよう、超えた分は呼び出し側で切る)
+      if (result.length > CONFIG.PERFORMANCE.MAX_RESULTS) {
+        break;
+      }
 
       if (i % (CONFIG.PERFORMANCE.BATCH_SIZE * 2) === 0) {
         await new Promise(resolve => setImmediate(resolve));
@@ -667,7 +690,10 @@ export class MagicSearchController {
 
     const oldCurrent = state.matchPositions[state.currentIndex];
     const others = state.matchPositions.filter(m => !byFile.has(m.fileName));
-    state.matchPositions = sortSearchMatches([...others, ...[...byFile.values()].flat()]);
+    // 編集で上限を超えたら切る。一度切ったら、捨てた一致は分からないので、次の検索まで「切った」のままにする
+    const limited = limitMatches(sortSearchMatches([...others, ...[...byFile.values()].flat()]));
+    state.matchPositions = limited.matches;
+    state.truncated = state.truncated || limited.truncated;
 
     if (state.matchPositions.length === 0) {
       state.currentIndex = 0;

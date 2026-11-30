@@ -7,6 +7,7 @@ import { handleReplaceOne } from '../../view/handlers/handleReplaceOne';
 import { handleReplaceAll } from '../../view/handlers/handleReplaceAll';
 import { MagicSearchController } from '../../controller/MagicSearchController';
 import { DecorationCache } from '../../utils/DecorationCache';
+import { CONFIG } from '../../constants/Config';
 import {
   createFakeView, closeAllEditors, searchMsg, isResults, writeTempFile, removeTempDir, fixturePath, sleep,
 } from '../helpers';
@@ -175,6 +176,40 @@ suite('#11 レビューで残した指摘', () => {
       // 設定を書いたときに作られた .vscode/settings.json を残さない
       fs.rmSync(fixturePath('.vscode'), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
+  });
+
+  test('一致が上限を超えたら上限で止め、全置換は断る(1 ファイルに 30 万件あっても落ちない)', async () => {
+    const perf = CONFIG.PERFORMANCE as { MAX_RESULTS: number };
+    const original = perf.MAX_RESULTS;
+    perf.MAX_RESULTS = 1000;
+    try {
+      // 1 ファイルに 30 万件。以前は push(...配列) の引数が多すぎて検索ごと失敗した
+      const p = writeTempFile('many.txt', 'a'.repeat(300000));
+      const fv = createFakeView();
+      await handleSearch(fv.view, projectSearch('s1', 'a', 'many.txt'));
+      const res = await fv.waitFor(isResults('s1'), 60000);
+      assert.strictEqual(res.error, undefined);
+      assert.strictEqual(res.matches.length, 1000);
+      assert.strictEqual(res.truncated, true);
+      assert.strictEqual(res.limit, 1000);
+      assert.strictEqual(res.matches[0].start, 0, '前から残す');
+
+      const before = fs.readFileSync(p, 'utf-8');
+      await handleReplaceAll(fv.view, { command: 'replaceAll', sectionId: 's1', replaceText: 'b' });
+      assert.ok(!vscode.workspace.textDocuments.some(d => d.fileName === p && d.isDirty), '一部だけ置換しない');
+      assert.strictEqual(fs.readFileSync(p, 'utf-8'), before);
+    } finally {
+      perf.MAX_RESULTS = original;
+    }
+  });
+
+  test('上限に届かない検索は truncated にならない', async () => {
+    writeTempFile('few.txt', 'a a a\n');
+    const fv = createFakeView();
+    await handleSearch(fv.view, projectSearch('s1', 'a', 'few.txt'));
+    const res = await fv.waitFor(isResults('s1'));
+    assert.strictEqual(res.matches.length, 3);
+    assert.strictEqual(res.truncated, false);
   });
 
   test('既定で外すフォルダは大文字小文字を区別せず、最初の検索とリアルタイム検索で同じに外す', async () => {

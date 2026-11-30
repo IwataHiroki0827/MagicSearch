@@ -16,6 +16,8 @@ export interface SectionState {
   color?: string;
   isSearching?: boolean;
   partialResult?: PartialSearchResult;
+  /** 一致が上限(CONFIG.PERFORMANCE.MAX_RESULTS)を超え、残りを捨てた */
+  truncated?: boolean;
   searchParams?: {
     query: string;
     caseSensitive?: boolean;
@@ -147,6 +149,10 @@ export interface ShowResultsMessage extends WebviewMessage {
   currentIndex: number;
   lines: string[];
   error?: string;
+  /** 一致が上限を超え、上限までしか持っていない */
+  truncated?: boolean;
+  /** その上限(件数の表示に使う) */
+  limit?: number;
 }
 
 /**

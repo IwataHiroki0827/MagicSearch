@@ -29,6 +29,18 @@ VS Code が開いたときと同じ文字列になるように、VS Code の判�
 findFiles の除外と `FileUtils.isProjectSearchTarget`(最初の検索の後の絞り込みと、リアルタイム検索の対象の判定)の両方が使う。
 名前は大文字小文字を区別しない。ワークスペースの外のファイルはプロジェクト全体の検索の対象にしない(findFiles と同じ)。
 
+## 一致の上限
+
+1 つのセクションで持つ一致は `CONFIG.PERFORMANCE.MAX_RESULTS`(20,000。VS Code の `search.maxResults` の既定と同じ)まで。
+超えたら残りのファイルを読まずに止め、並べた先頭から上限までを残し、`state.truncated` を立てる。
+リアルタイム検索で超えたときも切り、次の検索まで `truncated` のままにする(捨てた一致は分からないため)。
+
+- 画面には `showResults` / `updateResults` の `truncated` と `limit` で知らせ、件数に「(上限)」を付ける
+- 上限で止めたセクションの全置換は断る(上限より後ろの一致が置換されずに残るため)
+- 計測(2026-11-30): 上限が無いと、40 万件の検索で `showResults` が 84.5MB、拡張のメモリが +218MB、結果一覧の描画は Chromium で 10 万件 2.1 秒(40 万件ならおよそ 8 秒)。
+  上限ありでは 40 万件の検索が 0.19 秒・4.2MB・+18MB、2 万件の一覧の描画は 0.4 秒
+- 結果一覧は、一致の番号から要素を引く表(`state.resultItems`)を作り、「今の位置」の付け替えは探さずに行う(↑↓ は 2 万件でも 0.05ms)
+
 ## リアルタイム検索
 
 `EditorEventHandlers` は、編集された文書を 1 つの集合に集め、最後の編集から 300ms(`CONFIG.UI.DOCUMENT_CHANGE_DEBOUNCE`)後に
