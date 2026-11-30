@@ -4,7 +4,8 @@
   "description": "Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
   "version": "1.2.1",
   "icon": "media/MagicSearchIcon.png",
-  "publisher": "Roki",
+  "publisher": "laxshmate",
+  "author": "laxshmate",
   "license": "MIT",
   "repository": {
     "type": "git",
