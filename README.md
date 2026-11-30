@@ -4,7 +4,7 @@
 
 MagicSearch adds a search sidebar where every search lives in its own section with its own color. All sections stay highlighted in the editor at the same time, keep up with your edits, and can replace text across files.
 
-![MagicSearch in VS Code: two search sections, "results" in red and "regex" in pink, highlighted at the same time in the editor, each with its match count and a list of matching lines](docs/images/magicsearch-in-vscode.png)
+![MagicSearch in VS Code: two search sections, "results" in green and "regex" in red, highlighted at the same time in the editor, each with its match count and a list of matching lines](docs/images/magicsearch-in-vscode.png)
 
 > **Note:** The sidebar's labels, tooltips and messages are in Japanese. All features work the same in any VS Code display language, and this README explains every button.
 
