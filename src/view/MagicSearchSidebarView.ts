@@ -7,6 +7,7 @@ import { handleReplaceOne } from './handlers/handleReplaceOne';
 import { handleReplaceAll } from './handlers/handleReplaceAll';
 import { handleClearHighlight } from './handlers/handleClearHighlight';
 import { MagicSearchController } from '../controller/MagicSearchController';
+import { CONFIG } from '../constants/Config';
 import { getLineTexts } from '../utils/SearchUtils';
 import { resolveHtmlPath, renderWebviewHtml } from '../utils/PathResolver';
 import { isJumpToMessage, isReplaceMessage } from '../types';
@@ -195,7 +196,9 @@ export class MagicSearchSidebarView implements vscode.WebviewViewProvider {
         start: m.range.start.character,
         end: m.range.end.character
       })),
-      lines
+      lines,
+      truncated: !!state.truncated,
+      limit: CONFIG.PERFORMANCE.MAX_RESULTS
     });
   }
 

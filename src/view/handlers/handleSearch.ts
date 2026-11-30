@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { MagicSearchController } from '../../controller/MagicSearchController';
+import { CONFIG } from '../../constants/Config';
 import { isSupportedScheme, isBinaryFile } from '../../utils/FileUtils';
 import { buildSearchRegex } from '../../core/regex';
 import { getLineTexts } from '../../utils/SearchUtils';
@@ -188,7 +189,9 @@ async function handleSearchCompletion(view: vscode.WebviewView, msg: SearchMessa
       end: item.range.end.character
     })),
     currentIndex: state.currentIndex,
-    lines
+    lines,
+    truncated: !!state.truncated,
+    limit: CONFIG.PERFORMANCE.MAX_RESULTS
   };
 
   view.webview.postMessage(resultMessage);

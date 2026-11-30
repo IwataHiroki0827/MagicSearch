@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { MagicSearchController } from '../../controller/MagicSearchController';
+import { CONFIG } from '../../constants/Config';
 import type { ReplaceMessage } from '../../types';
 
 /**
@@ -15,6 +16,13 @@ export async function handleReplaceAll(view: vscode.WebviewView, msg: ReplaceMes
   // 検索の途中は一致の位置を取り直せない(リアルタイム検索も止まっている)ので、古い位置で置換しない
   if (MagicSearchController.isSearching(msg.sectionId)) {
     vscode.window.showWarningMessage('検索の途中です。検索が終わってから置換してください');
+    return;
+  }
+  // 上限で切った結果を全置換すると、上限より後ろの一致が置換されずに残る。気づかないまま一部だけ置換しない
+  if (state.truncated) {
+    vscode.window.showWarningMessage(
+      `一致が上限(${CONFIG.PERFORMANCE.MAX_RESULTS} 件)を超えているため、すべて置換できません。include / exclude で対象を絞ってから置換してください`
+    );
     return;
   }
 

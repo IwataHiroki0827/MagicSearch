@@ -118,6 +118,7 @@ VS Code 1.102 or later. No settings are needed.
 ## Known Limitations
 
 - The sidebar text is in Japanese
+- A section keeps up to 20,000 matches (the same default as VS Code's own search). Beyond that, the search stops, the count shows **(上限)** ("limit"), and **replace all** is refused so that only part of the matches is never replaced. Narrow the search with **include** / **exclude**
 - Whole-workspace search looks at up to 5000 files and skips files larger than 10 MB
 - The result list shows up to 500 characters of each line
 
