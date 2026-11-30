@@ -1,19 +1,19 @@
 {
   "name": "magicsearch",
-  "displayName": "MagicSearch",
-  "description": "Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
-  "version": "1.2.1",
+  "displayName": "OldSearchTool",
+  "description": "Moved to laxshmate.magicsearch. Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
+  "version": "1.2.2",
   "icon": "media/MagicSearchIcon.png",
   "publisher": "Roki",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/IwataHiroki0827/MagicSearch.git"
+    "url": "https://github.com/laxshmate/MagicSearch.git"
   },
   "bugs": {
-    "url": "https://github.com/IwataHiroki0827/MagicSearch/issues"
+    "url": "https://github.com/laxshmate/MagicSearch/issues"
   },
-  "homepage": "https://github.com/IwataHiroki0827/MagicSearch#readme",
+  "homepage": "https://github.com/laxshmate/MagicSearch#readme",
   "keywords": [
     "search",
     "multi search",

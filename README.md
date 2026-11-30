@@ -1,5 +1,7 @@
 # MagicSearch
 
+> **This extension has moved.** New versions are published as [**laxshmate.magicsearch**](https://marketplace.visualstudio.com/items?itemName=laxshmate.magicsearch). Please install that one and uninstall this one (`Roki.magicsearch`). This listing will not get new features.
+
 **Search for several words at once, each highlighted in its own color.**
 
 MagicSearch adds a search sidebar where every search lives in its own section with its own color. All sections stay highlighted in the editor at the same time, keep up with your edits, and can replace text across files.
