@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.2.2 (2026-11-30)
+## 1.2.3 (2026-11-30)
 
-この拡張は `laxshmate.magicsearch` に移りました。新しい版はそちらで出します。
+この拡張は `laxshmate.laxshmate-magicsearch` に移りました(1.2.2 で案内した `laxshmate.magicsearch` は公開できなかったので直した)。新しい版はそちらで出します。
 
 ### Changed
 - 表示名を「OldSearchTool」にし、README の先頭に引っ越しの案内を書いた。機能は 1.2.1 と同じ。

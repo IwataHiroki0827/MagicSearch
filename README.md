@@ -1,6 +1,6 @@
 # MagicSearch
 
-> **This extension has moved.** New versions are published as [**laxshmate.magicsearch**](https://marketplace.visualstudio.com/items?itemName=laxshmate.magicsearch). Please install that one and uninstall this one (`Roki.magicsearch`). This listing will not get new features.
+> **This extension has moved.** New versions are published as [**laxshmate.laxshmate-magicsearch**](https://marketplace.visualstudio.com/items?itemName=laxshmate.laxshmate-magicsearch). Please install that one and uninstall this one (`Roki.magicsearch`). This listing will not get new features.
 
 **Search for several words at once, each highlighted in its own color.**
 

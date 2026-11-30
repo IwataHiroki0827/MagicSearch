@@ -1,8 +1,8 @@
 {
   "name": "magicsearch",
   "displayName": "OldSearchTool",
-  "description": "Moved to laxshmate.magicsearch. Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
-  "version": "1.2.2",
+  "description": "Moved to laxshmate.laxshmate-magicsearch. Search for several words at once, each highlighted in its own color, with regex, replace and real-time updates.",
+  "version": "1.2.3",
   "icon": "media/MagicSearchIcon.png",
   "publisher": "Roki",
   "license": "MIT",
